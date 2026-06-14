@@ -8,6 +8,9 @@ Goldilocks never changes your deployments for you — that's intentional. In thi
 
 **Prerequisites:** Completed Lesson 06 (recommendations visible in dashboard).
 
+> **Companion repo**: [github.com/devoriales/goldilocks-tutorial](https://github.com/devoriales/goldilocks-tutorial)
+> Clone it to follow along: `git clone https://github.com/devoriales/goldilocks-tutorial.git`
+
 ---
 
 ## Learning Objectives

@@ -8,6 +8,9 @@ The Goldilocks dashboard is where raw VPA numbers become actionable insights. It
 
 **Prerequisites:** Completed Lesson 05 (namespace labeled, VPA objects have recommendations).
 
+> **Companion repo**: [github.com/devoriales/goldilocks-tutorial](https://github.com/devoriales/goldilocks-tutorial)
+> Clone it to follow along: `git clone https://github.com/devoriales/goldilocks-tutorial.git`
+
 ---
 
 ## Learning Objectives

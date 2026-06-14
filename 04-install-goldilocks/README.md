@@ -8,6 +8,9 @@ Goldilocks has two components: a **controller** that manages VPA objects, and a 
 
 **Prerequisites:** Completed Lesson 02 (cluster running, VPA installed).
 
+> **Companion repo**: [github.com/devoriales/goldilocks-tutorial](https://github.com/devoriales/goldilocks-tutorial)
+> Clone it to follow along: `git clone https://github.com/devoriales/goldilocks-tutorial.git`
+
 ---
 
 ## Learning Objectives

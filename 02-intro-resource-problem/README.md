@@ -27,6 +27,11 @@ By the end of this lesson you will:
 
 ---
 
+> **Companion repo**: [github.com/devoriales/goldilocks-tutorial](https://github.com/devoriales/goldilocks-tutorial)
+> Clone it to follow along: `git clone https://github.com/devoriales/goldilocks-tutorial.git`
+
+---
+
 ## What Are Resource Requests and Limits?
 
 Every container in Kubernetes can declare two things:

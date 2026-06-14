@@ -8,6 +8,9 @@ In lessons 02-07 you ran Goldilocks in its default opt-in mode — one label per
 
 **Prerequisites:** Completed Lesson 04 (Goldilocks installed).
 
+> **Companion repo**: [github.com/devoriales/goldilocks-tutorial](https://github.com/devoriales/goldilocks-tutorial)
+> Clone it to follow along: `git clone https://github.com/devoriales/goldilocks-tutorial.git`
+
 ---
 
 ## Learning Objectives

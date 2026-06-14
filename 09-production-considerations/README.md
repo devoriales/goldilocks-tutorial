@@ -17,6 +17,11 @@ The hardest part of using Goldilocks in production isn't installation — it's k
 
 ---
 
+> **Companion repo**: [github.com/devoriales/goldilocks-tutorial](https://github.com/devoriales/goldilocks-tutorial)
+> Clone it to follow along: `git clone https://github.com/devoriales/goldilocks-tutorial.git`
+
+---
+
 ## The 8-Day Rule
 
 VPA's recommendation algorithm is based on a percentile model of observed usage. The key insight:

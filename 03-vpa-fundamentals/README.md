@@ -8,6 +8,9 @@ Goldilocks is a dashboard on top of VPA — not a replacement for it. Before ins
 
 **Prerequisites:** Completed Lesson 02 (cluster running, VPA installed, metrics-app deployed).
 
+> **Companion repo**: [github.com/devoriales/goldilocks-tutorial](https://github.com/devoriales/goldilocks-tutorial)
+> Clone it to follow along: `git clone https://github.com/devoriales/goldilocks-tutorial.git`
+
 ---
 
 ## Learning Objectives

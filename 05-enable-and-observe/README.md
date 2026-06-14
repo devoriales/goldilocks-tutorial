@@ -8,6 +8,9 @@ Goldilocks is opt-in per namespace. In this lesson, you'll add a single label to
 
 **Prerequisites:** Completed Lesson 04 (Goldilocks installed and running).
 
+> **Companion repo**: [github.com/devoriales/goldilocks-tutorial](https://github.com/devoriales/goldilocks-tutorial)
+> Clone it to follow along: `git clone https://github.com/devoriales/goldilocks-tutorial.git`
+
 ---
 
 ## Learning Objectives

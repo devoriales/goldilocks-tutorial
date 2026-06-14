@@ -116,6 +116,8 @@ npx serve 01-intro-resource-problem
 ## Additional Resources
 
 - [Goldilocks Cheatsheet](goldilocks-cheatsheet/) — quick reference card
+- **Online interactive course**: [devoriales.com — Goldilocks Tutorial](https://devoriales.com/quiz/21/goldilocks-tutorial) — lessons with quiz questions on devoriales.com
+- **Docsify version**: [github.com/devoriales/cheatsheets](https://github.com/devoriales/cheatsheets) — this tutorial published as a browsable web site
 - [Goldilocks Documentation](https://goldilocks.docs.fairwinds.com/)
 - [Goldilocks GitHub](https://github.com/FairwindsOps/goldilocks)
 - [Vertical Pod Autoscaler](https://github.com/kubernetes/autoscaler/tree/master/vertical-pod-autoscaler)

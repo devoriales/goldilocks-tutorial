@@ -1,83 +1,54 @@
 # Scripts
 
-Helper scripts for the Goldilocks tutorial. All scripts are written for **bash** and tested on macOS.
-
-## Usage
+Helper scripts for the Goldilocks tutorial. Run them with **bash** from the repo root.
+They work in the course's lab (a one-node Kubernetes 1.37 cluster named `lab` with
+kubectl, Helm 4, curl and jq) and on any cluster running Kubernetes 1.36 to 1.38.
 
 ```bash
-# Make scripts executable (first time only)
-chmod +x scripts/*.sh
-
-# Or run directly with bash
 bash scripts/<script-name>.sh
 ```
 
-## Scripts
+## `verify-prerequisites.sh`
 
-### `verify-prerequisites.sh`
+Checks kubectl and Helm 4, curl and jq, that the cluster answers, that every node is
+Ready, and that the Kubernetes version is one the VPA 1.8 supports (1.36 to 1.38).
 
-Checks that all required tools are installed and Docker is running.
+## `install-stack.sh`
 
-```bash
-bash scripts/verify-prerequisites.sh
-```
+Installs, in order, everything at the pinned versions:
 
-**Checks:** Docker (running), k3d (≥5.0), kubectl, helm (≥3.10), jq (optional)
+1. metrics-server v0.9.1 from its release `components.yaml`, with
+   `--kubelet-insecure-tls` added (the kubelet's serving certificate is self-signed);
+   waits until the Metrics API is Available.
+2. The VPA 1.8.1 from the upstream chart 0.18.0, release `vpa` in namespace `vpa`, with
+   `manifests/00-vpa/values.yaml` (one replica each, recommender floor 15m / 100Mi).
+3. Goldilocks v4.16.5 from chart 11.3.2 (this repo's release asset), release
+   `goldilocks` in namespace `goldilocks`, with `manifests/01-goldilocks/values.yaml`.
 
----
+Every download is checked against its sha256 before it is used. The script uses
+`helm upgrade --install`, so running it again is safe.
 
-### `setup-cluster.sh`
+| Variable | Effect |
+|---|---|
+| `STOP_AFTER=metrics-server` or `vpa` | Stop after that component (Lesson 04 installs Goldilocks by hand) |
+| `DOWNLOAD_DIR=<dir>` | Keep the downloads there (default: a temporary folder, removed afterwards) |
+| `DASHBOARD_NODEPORT=30080` | Make the dashboard Service a NodePort on that port (the lab's dashboard link uses 30080). Leave it unset on a shared cluster: the dashboard has no login |
 
-Creates the k3d cluster and installs VPA and metrics-server. Run this once at the start of Lesson 02.
+## `verify-goldilocks.sh`
 
-```bash
-bash scripts/setup-cluster.sh
-```
+Checks the installed stack: the Metrics API is Available and metrics-server is v0.9.1;
+the VPA CRDs exist, the three VPA Deployments are ready on 1.8.1 and the recommender has
+the floor flags; the Goldilocks controller and dashboard are ready on v4.16.5; the
+dashboard answers `/health` through the API server's service proxy.
 
-**What it does:**
-1. Creates `goldilocks-demo` k3d cluster (1 server + 2 agents)
-2. Installs metrics-server via Helm (with `--kubelet-insecure-tls` for k3d)
-3. Installs VPA via `fairwinds-stable/vpa` Helm chart into the `vpa` namespace
-4. Waits for all components to be ready
+## `deploy-sample-app.sh`
 
-**Environment variables:**
-- `CLUSTER_NAME` — override cluster name (default: `goldilocks-demo`)
-- `VPA_CHART_VERSION` — override VPA Helm chart version (default: `4.12.0`)
+Deploys `metrics-app` (frontend, api, worker, load-generator) and waits until every
+Deployment has rolled out. The namespace is created **without** the Goldilocks label;
+adding it is the exercise in Lesson 05.
 
----
+## `cleanup.sh`
 
-### `verify-goldilocks.sh`
-
-Verifies Goldilocks is properly installed after Lesson 04.
-
-```bash
-bash scripts/verify-goldilocks.sh
-```
-
-**Checks:** VPA CRDs, Goldilocks namespace, controller pod Running, dashboard pod Running, image registry (warns if using deprecated quay.io path), dashboard service
-
----
-
-### `deploy-sample-app.sh`
-
-Deploys the `metrics-app` sample application to the cluster. Run after cluster setup (Lesson 03 or via this script before Lesson 05).
-
-```bash
-bash scripts/deploy-sample-app.sh
-```
-
-**Deploys:** namespace, frontend (nginx), api (httpbin), worker (python), load-generator (busybox)
-
-> **Note:** The namespace is created WITHOUT the Goldilocks label — that is added manually in Lesson 05 as part of the learning exercise.
-
----
-
-### `cleanup.sh`
-
-Deletes the k3d cluster and all tutorial resources.
-
-```bash
-bash scripts/cleanup.sh
-```
-
-This is destructive and irreversible. It deletes the entire `goldilocks-demo` cluster.
+Removes the sample app, Goldilocks, the VPA (including its CRDs, and with them every VPA
+object) and metrics-server. The cluster itself stays. Asks first; `--yes` skips the
+question.

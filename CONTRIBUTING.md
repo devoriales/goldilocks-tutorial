@@ -10,7 +10,7 @@ Thank you for contributing! This tutorial is an educational resource for Kuberne
 
 Before submitting a PR that adds or modifies lesson content:
 
-- [ ] All shell commands run without error on macOS (k3d, kubectl, helm)
+- [ ] All shell commands run without error in the lab environment (one-node cluster `lab`, Kubernetes v1.37, kubectl, Helm 4), from the repo root
 - [ ] All YAML manifests pass `kubectl --dry-run=client` validation
 - [ ] All kubectl commands produce output matching what is documented
 - [ ] The lesson is completable from start to finish following only the documented steps
@@ -47,7 +47,7 @@ By the end of this lesson you will:
 ## Prerequisites
 
 - Completed [Lesson NN-1: Title](../NN-1/)
-- Running goldilocks-demo k3d cluster
+- The lab environment from [Lesson 01](../01-local-k8s-setup/), with the stack this lesson needs (`bash scripts/install-stack.sh`)
 
 ## [Main Content Sections]
 
@@ -75,7 +75,7 @@ In the next lesson, [Lesson NN+1: Title](../NN+1/), you will ...
 ### QUIZ.md Template
 
 ```markdown
-# Quiz — Lesson NN: Title
+# Quiz for Lesson NN: Title
 
 Test your understanding with these questions.
 
@@ -97,17 +97,17 @@ Test your understanding with these questions.
 
 ## Reporting Issues
 
-If you find a command that doesn't work, a concept that is explained incorrectly, or a broken link — please open an issue with:
+If you find a command that doesn't work, a concept that is explained incorrectly, or a broken link, please open an issue with:
 
 1. The lesson number and title
 2. The specific command or content that is wrong
 3. The error you received or the correct information
-4. Your OS and tool versions (`k3d version`, `kubectl version --client`, `helm version`)
+4. Where you ran it (the devoriales.com lab or your own cluster) and the versions (`kubectl version`, `helm version`)
 
 ## Style Guide
 
-- Write for a Kubernetes administrator who is new to resource optimization — assume kubectl familiarity, not VPA expertise
+- Write for a Kubernetes administrator who is new to resource optimization: assume kubectl familiarity, not VPA expertise
 - Short paragraphs. One idea per paragraph.
 - Every code block must be runnable or clearly labeled as illustrative
 - Use the legend symbols: 🎯 💡 ⚠️ ✅
-- Never use "simple", "just", or "easy" — what's easy for the author may not be easy for the learner
+- Never use "simple", "just", or "easy": what's easy for the author may not be easy for the learner

@@ -1,4 +1,4 @@
-# Quiz — Lesson 05: Enable and Observe
+# Quiz: Lesson 05, Enable and Observe
 
 ## Question 1
 
@@ -11,30 +11,30 @@
 
 ## Question 2
 
-**You label the `payments` namespace and wait 5 minutes, but `kubectl get vpa -n payments` returns "No resources found." The Goldilocks controller pod is Running. What is the most likely cause?**
+**You label the `payments` namespace and wait 5 minutes, but `kubectl get vpa -n payments` returns "No resources found." The VPA CRDs are installed and the Goldilocks controller pod is Running. What is the most likely cause?**
 
-- A. VPA is not installed in the cluster
-- B. The namespace has no Deployments — Goldilocks only creates VPAs for Deployments
+- A. `payments` runs only StatefulSets, and Goldilocks creates VPAs only for Deployments
+- B. No Pods are running in `payments`, for example because every workload is scaled to 0: Goldilocks finds workloads from their running Pods
 - C. Goldilocks requires 10 minutes after labeling before creating VPAs
 - D. The `payments` namespace needs a matching label on each Deployment
 
 ## Question 3
 
-**After labeling a namespace, the VPA `PROVIDED` column shows `False` for several minutes. What should you do?**
+**After labeling a namespace, the VPA `PROVIDED` column is still empty a few seconds later. What should you do?**
 
-- A. Delete and recreate the VPA objects — they failed to initialize
+- A. Delete and recreate the VPA objects: they failed to initialize
 - B. Restart the VPA recommender pod
-- C. Wait — VPA needs time to collect metrics data. `PROVIDED` becomes `True` when the first recommendation is available (usually within 60-90 seconds of pod metrics being available)
+- C. Wait. The first recommendation needs a recommender run with metrics for the Pods, which takes about a minute (the recommender runs every minute, metrics-server scrapes every 15 seconds). `kubectl wait --for=condition=RecommendationProvided vpa --all -n <namespace>` waits for it
 - D. Increase the metrics-server scrape interval
 
 ## Question 4
 
-**You need resource recommendations for a StatefulSet named `postgres` in the `db` namespace. You label the namespace with `goldilocks.fairwinds.com/enabled=true`. After waiting, `kubectl get vpa -n db` shows nothing for postgres. Why?**
+**The `db` namespace runs a StatefulSet named `postgres` with one running replica. You label the namespace with `goldilocks.fairwinds.com/enabled=true`. What does Goldilocks create?**
 
-- A. Goldilocks requires a separate label on each StatefulSet
-- B. The Goldilocks controller only creates VPAs for Deployments — StatefulSets are not supported
-- C. StatefulSets require VPA in `Recreate` mode, which Goldilocks doesn't use
-- D. StatefulSets with persistent volumes are excluded from VPA recommendations
+- A. Nothing: Goldilocks creates VPAs only for Deployments, so you must write a VPA for `postgres` by hand
+- B. A VPA named `goldilocks-postgres` that targets the StatefulSet, in `Off` mode by default
+- C. One VPA per Pod, named `goldilocks-postgres-0` and so on
+- D. A VPA in `Recreate` mode, because StatefulSets cannot use `Off` mode
 
 ---
 
@@ -42,7 +42,7 @@
 
 | Question | Correct Answer | Explanation |
 |----------|---------------|-------------|
-| 1 | **B** | The exact label is `goldilocks.fairwinds.com/enabled=true`. The key must be `goldilocks.fairwinds.com/enabled` and the value must be `"true"`. Any other label format will be ignored by the controller. |
-| 2 | **B** | The Goldilocks controller only creates VPAs for `Deployment` objects. If a namespace has no Deployments (only StatefulSets, DaemonSets, or no workloads at all), the controller takes no action and `kubectl get vpa` returns nothing. For StatefulSets, create VPAs manually with `updateMode: "Off"`. |
-| 3 | **C** | `PROVIDED: False` means VPA has created the object but hasn't computed a recommendation yet. This is normal immediately after labeling. The VPA recommender needs at least one round of metrics from metrics-server before it can produce estimates. Wait 60-90 seconds and check again. |
-| 4 | **B** | The Goldilocks controller explicitly targets only `Deployment` resources when creating VPA objects. `StatefulSet`, `DaemonSet`, `Job`, and other workload types are not managed by Goldilocks. To get recommendations for a StatefulSet, create a `VerticalPodAutoscaler` object manually (as shown in Lesson 03) with `updateMode: "Off"`. |
+| 1 | **B** | The exact label is `goldilocks.fairwinds.com/enabled=true`. The controller reads the value as a boolean: `true` turns the namespace on, `false` explicitly opts it out. Labels with any other key are ignored. |
+| 2 | **B** | Goldilocks lists the Pods running in a labeled namespace and creates a VPA for each Pod's top-level workload. With no running Pods there is nothing to find, so no VPA appears until a workload runs again. A is wrong: StatefulSets get VPAs too. C is wrong: VPAs appear within a second or two of the label. D is wrong: the label goes on the namespace only. |
+| 3 | **C** | A VPA with no recommendation yet is normal right after labeling. The recommender needs usage samples from metrics-server and runs once a minute, so the first recommendation arrives about a minute after the label (about 40 seconds in the lab, up to about 90). Recreating the VPAs (A) or restarting the recommender (B) only starts the wait again, and a longer scrape interval (D) makes it slower. |
+| 4 | **B** | Goldilocks creates a VPA for every top-level workload of the Pods in a labeled namespace, StatefulSets included, named `goldilocks-<workload>` and in `Off` mode unless you ask for another mode. A is wrong, and a hand-made VPA next to Goldilocks's would give the Pods two VPAs, which has undefined behavior. C is wrong: the VPA targets the workload, not each Pod. D is wrong: `Off` works for any workload. |

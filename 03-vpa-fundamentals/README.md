@@ -4,12 +4,7 @@
 
 ## Overview
 
-Goldilocks is a dashboard on top of VPA — not a replacement for it. Before installing Goldilocks, you'll create a VPA object manually to see what the raw data looks like. This teaches you what Goldilocks is doing behind the scenes.
-
-**Prerequisites:** Completed Lesson 02 (cluster running, VPA installed, metrics-app deployed).
-
-> **Companion repo**: [github.com/devoriales/goldilocks-tutorial](https://github.com/devoriales/goldilocks-tutorial)
-> Clone it to follow along: `git clone https://github.com/devoriales/goldilocks-tutorial.git`
+Goldilocks is a dashboard on top of the VPA, not a replacement for it. Before installing Goldilocks, you'll see how a VPA object is built by hand and what its raw recommendation looks like. This teaches you what Goldilocks is doing behind the scenes.
 
 ---
 
@@ -17,8 +12,19 @@ Goldilocks is a dashboard on top of VPA — not a replacement for it. Before ins
 
 - Understand VPA update modes and when each is appropriate
 - Create a `VerticalPodAutoscaler` object by hand
-- Read raw VPA recommendations and understand each field
-- Know why Goldilocks uses `Off` mode
+- Read raw VPA recommendations and understand each field, including the recommender's floor
+- Know why Goldilocks creates its VPAs in `Off` mode by default
+
+---
+
+## Prerequisites
+
+- [Lesson 01: Your Lab Environment](../01-local-k8s-setup/) and [Lesson 02: The Resource Requests Problem](../02-intro-resource-problem/)
+- Read this lesson first; you build this VPA yourself in the second lab, which starts with metrics-server, the VPA and the sample app running.
+- On your own cluster, run from the repo root: `bash scripts/install-stack.sh` and `bash scripts/deploy-sample-app.sh`.
+
+> **Companion repo**: [github.com/devoriales/goldilocks-tutorial](https://github.com/devoriales/goldilocks-tutorial)
+> The commands below run from the repo root. The sample app is in `sample-app/`, the recommender's settings in `manifests/00-vpa/values.yaml`.
 
 ---
 
@@ -26,30 +32,34 @@ Goldilocks is a dashboard on top of VPA — not a replacement for it. Before ins
 
 **HPA (Horizontal Pod Autoscaler)** adds or removes *pod replicas* based on load. It scales out.
 
-**VPA (Vertical Pod Autoscaler)** adjusts the *resource requests and limits* of existing pods. It scales up.
+**VPA (Vertical Pod Autoscaler)** adjusts the *resource requests and limits* of pods. It scales up.
 
-They solve different problems and can be used together, but **do not enable VPA Auto mode and HPA on the same deployment** — they will fight each other for control.
+They solve different problems and can be used together, with one rule from the VPA's documentation: **do not let the VPA and the HPA both act on CPU or memory for the same workload.** HPA's CPU and memory utilization targets are percentages of the pods' requests, and the VPA changes those requests, so each one moves the number the other reacts to. VPA on memory with HPA on CPU, or HPA on a custom metric, is fine.
 
 ---
 
 ## VPA Update Modes
 
-Every VPA object has an `updateMode` that controls how (or whether) recommendations are applied:
+Every VPA object has an `updatePolicy.updateMode` that controls how (or whether) recommendations are applied. On VPA 1.8.1:
 
 | Mode | Behavior | Safe for Production? |
 |------|----------|---------------------|
-| `Off` | Calculates recommendations, never applies them | ✅ Yes — read-only |
-| `Initial` | Sets resources when a pod is first created; never updates running pods | ✅ Usually |
-| `Recreate` | Evicts and recreates pods to apply new recommendations | ⚠️ Causes restarts |
-| `Auto` | Same as `Recreate` (may change behavior in future) | ⚠️ Causes restarts |
+| `Off` | Calculates recommendations, never applies them | ✅ Yes: read-only |
+| `Initial` | The admission controller sets requests when a pod is created; running pods never change | ✅ Usually |
+| `Recreate` | The default when `updateMode` is not set. The updater evicts pods whose requests are out of line with the recommendation, and they are recreated with the new values | ⚠️ Causes restarts |
+| `InPlaceOrRecreate` | GA since VPA 1.6. The updater resizes a running pod in place when it can, and evicts it when it cannot | ⚠️ Fewer restarts, but still evicts when a resize is not possible |
+| `InPlace` | Alpha since VPA 1.7. Resizes in place only, never evicts. Needs the admission controller's `InPlace` feature gate; without it the VPA is refused when you create it | ⚠️ Not enabled in this tutorial |
+| `Auto` | **Deprecated.** Means `Recreate`; the API accepts it with a deprecation warning | ⚠️ Name `Recreate` instead |
 
-> 💡 **Goldilocks always uses `Off` mode.** It only reads recommendations — it never evicts your pods. This makes it safe to use on any cluster, including production.
+In-place pod resize is stable since Kubernetes 1.35, so on the lab's v1.37 `InPlaceOrRecreate` changes a running pod's CPU and memory without restarting it when it can.
+
+> 💡 **Goldilocks creates its VPAs in `Off` mode unless you ask otherwise.** By default it only reads recommendations and never evicts or resizes your pods, which makes it safe to run on any cluster, including production. Lesson 08 shows how a namespace or a workload asks for another mode.
 
 ---
 
 ## Deploy the Sample App
 
-If you haven't deployed the metrics-app yet, do it now:
+If the metrics-app is not running yet, deploy it from the repo root:
 
 ```bash
 bash scripts/deploy-sample-app.sh
@@ -68,16 +78,16 @@ Wait for all pods to be Running:
 kubectl get pods -n metrics-app
 ```
 
-Expected output — all pods should show `Running`:
+Expected output (pod names and ages differ). All pods should show `Running`:
 
 ```
 NAME                              READY   STATUS    RESTARTS   AGE
-api-56b68c8cd4-rttnr              1/1     Running   0          2m
-api-56b68c8cd4-xn6db              1/1     Running   0          2m
-frontend-5ff778b849-rkrbm         1/1     Running   0          2m
-frontend-5ff778b849-s8j99         1/1     Running   0          2m
-load-generator-6c685fd88b-btljg   1/1     Running   0          2m
-worker-fc6d54446-l285s            1/1     Running   0          2m
+api-7d9c5b6f4d-2kq8x              1/1     Running   0          2m
+api-7d9c5b6f4d-9vbnt              1/1     Running   0          2m
+frontend-6b8f7c9d5c-hm4zr         1/1     Running   0          2m
+frontend-6b8f7c9d5c-wq7lp         1/1     Running   0          2m
+load-generator-5f4d8b7c6b-x2c9j   1/1     Running   0          2m
+worker-84c6d9f7b8-tl5mn           1/1     Running   0          2m
 ```
 
 ---
@@ -104,57 +114,80 @@ spec:
     containerPolicies:
     - containerName: "*"
       minAllowed:
-        cpu: 10m
-        memory: 32Mi
+        cpu: 25m
+        memory: 128Mi
 EOF
 ```
 
-The `resourcePolicy.containerPolicies` block sets a floor on recommendations — VPA will never recommend less than `10m` CPU or `32Mi` memory, even if actual usage is lower.
+`autoscaling.k8s.io/v1` is the current VPA API version; `v1beta2` is deprecated.
+
+The `resourcePolicy.containerPolicies` block sets a minimum for this VPA: it never recommends less than `25m` CPU or `128Mi` memory for any container of the api, even if actual usage is lower.
+
+### The Recommender's Floor
+
+The recommender already has a minimum of its own. It never recommends less than a per-pod floor, split between the pod's containers. This tutorial sets that floor to **15m CPU and 100Mi memory** in `manifests/00-vpa/values.yaml` (the flags `--pod-recommendation-min-cpu-millicores=15` and `--pod-recommendation-min-memory-mb=100`, the values Fairwinds' own VPA chart uses). Without those flags the upstream default is 25m and 250Mi.
+
+Two consequences:
+
+- A `minAllowed` at or below the floor changes nothing. That is why this VPA uses `25m` / `128Mi`: both are above the floor, so you can see the policy at work.
+- For a container that uses less than the floor, the recommendation **is** the floor. A `15m` / `100Mi` recommendation on an idle container is a setting, not a measurement.
 
 ---
 
 ## Read the Raw Recommendation
 
-Wait ~60 seconds, then inspect the VPA object:
+The recommender runs every minute and metrics-server collects usage every 15 seconds, so the first recommendation arrives after about a minute. Wait for it:
+
+```bash
+kubectl wait --for=condition=RecommendationProvided vpa --all -n metrics-app --timeout=180s
+```
+
+Then inspect the VPA object:
 
 ```bash
 kubectl describe vpa api-vpa-manual -n metrics-app
 ```
 
-Look for the `Recommendation` section. Here is real output from this tutorial's cluster:
+Look for the `Recommendation` section. Example output (your values differ, except where the floor or `minAllowed` sets them):
 
 ```
 Recommendation:
   Container Recommendations:
     Container Name:  httpbin
     Lower Bound:
-      Cpu:     17m
-      Memory:  100Mi
+      Cpu:     25m
+      Memory:  128Mi
     Target:
-      Cpu:     126m
-      Memory:  156Mi
+      Cpu:     35m
+      Memory:  128Mi
     Uncapped Target:
-      Cpu:     126m
-      Memory:  156Mi
+      Cpu:     35m
+      Memory:  100Mi
     Upper Bound:
-      Cpu:     19955m
-      Memory:  24Gi
+      Cpu:     13588m
+      Memory:  13Gi
 ```
+
+In this example the api's memory use is below the floor, so the recommender's own result is `100Mi` (the `Uncapped Target`), and `minAllowed` lifts the target to `128Mi`.
 
 ### Understanding Each Field
 
-| Field | Meaning | Use case |
-|-------|---------|----------|
-| `lowerBound` | Minimum safe value based on observed usage | Set as `requests` in Burstable config |
-| `target` | VPA's best estimate for optimal requests | Use for Guaranteed QoS |
-| `uncappedTarget` | Same as target, ignoring `minAllowed`/`maxAllowed` | Diagnostic |
-| `upperBound` | Maximum observed usage + buffer | Set as `limits` in Burstable config |
+The recommender keeps a histogram of each container's usage. CPU usage is sampled every minute; memory keeps one peak per 24 hours, over 8 days. Older samples count less (half-life 24 hours).
 
-> ⚠️ **The upper bound will be unrealistically high early on.** In this example: `19955m` CPU and `24Gi` memory for an httpbin container that uses ~150m CPU and ~160Mi memory. This is normal. VPA needs approximately **8 days** of data to converge on accurate upper bounds. The `lowerBound` and `target` values are more reliable sooner. See Lesson 09 for the full explanation.
+| Field | How it is calculated | Where Goldilocks shows it |
+|-------|---------|----------|
+| `lowerBound` | 50th percentile + 15% margin, scaled down while the history is short, so it rises during the first hour | Request in the Burstable column |
+| `target` | 90th percentile + 15% margin (for memory, of the daily peaks) | Request and limit in the Guaranteed column |
+| `uncappedTarget` | The target before this VPA's `minAllowed` / `maxAllowed` | Not shown: compare it with `target` to see the policy at work |
+| `upperBound` | 95th percentile + 15% margin, multiplied by `1 + 1/days of history` | Limit in the Burstable column |
+
+None of the three goes below the recommender's floor.
+
+> ⚠️ **The upper bound is unrealistically high early on.** With no history the multiplier is effectively unbounded, so in the first minutes `upperBound` can be tens of cores and gigabytes for a container that uses a few millicores. The multiplier falls to ×3 after 12 hours of history, ×2 after 24 hours and ×1.14 after a week. `target` is steadier much sooner. Lesson 09 covers how long to collect history before you trust each value.
 
 ### Container Name vs Deployment Name
 
-Notice the VPA reports `Container Name: httpbin`, not `api`. VPA tracks individual containers by their `spec.containers[].name` — the container name in the deployment spec, not the deployment name.
+Notice the VPA reports `Container Name: httpbin`, not `api`. VPA tracks individual containers by their `spec.containers[].name`: the container name in the deployment spec, not the deployment name.
 
 Check your api deployment to confirm:
 
@@ -171,7 +204,7 @@ kubectl get deployment api -n metrics-app \
 Reading raw VPA output via `kubectl describe` works, but it has limitations:
 
 - You must query each VPA object individually
-- Memory values appear in bytes, not human-readable units
+- Memory values often appear in bytes or `k` units rather than `Mi` (the recommender can round them with `--round-memory-bytes`)
 - There's no visual comparison between current settings and recommendations
 - You can't see all namespaces at once
 
@@ -181,7 +214,7 @@ Goldilocks solves all of this with a web dashboard. In Lesson 04, you'll install
 
 ## Cleanup
 
-Delete the manual VPA (Goldilocks will create its own VPAs in Lesson 05):
+Delete the manual VPA. Goldilocks creates its own VPAs in Lesson 05, and two VPAs for the same workload have undefined behavior:
 
 ```bash
 kubectl delete vpa api-vpa-manual -n metrics-app
@@ -205,4 +238,4 @@ kubectl get pods -n metrics-app
 
 ## What's Next
 
-In [Lesson 04](../04-install-goldilocks/), you'll install Goldilocks via Helm. Goldilocks will automatically create VPA objects (in `Off` mode) for every deployment in namespaces you label — no manual YAML required.
+In [Lesson 04](../04-install-goldilocks/), you'll install Goldilocks with Helm. Once you label a namespace, Goldilocks creates a VPA object (in `Off` mode by default) for every workload in it, whether a Deployment, StatefulSet, DaemonSet or CronJob, with no manual YAML.

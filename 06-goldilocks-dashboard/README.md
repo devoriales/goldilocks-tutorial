@@ -4,37 +4,37 @@
 
 ## Overview
 
-The Goldilocks dashboard is where raw VPA numbers become actionable insights. It shows you exactly how your current resource settings compare to VPA's recommendations, and generates ready-to-paste YAML for both Guaranteed and Burstable QoS configurations.
+The Goldilocks dashboard turns raw VPA numbers into a side-by-side view: your current resource settings next to the VPA's recommendations, with ready-to-paste YAML for both Guaranteed and Burstable QoS configurations.
 
 **Prerequisites:** Completed Lesson 05 (namespace labeled, VPA objects have recommendations).
 
 > **Companion repo**: [github.com/devoriales/goldilocks-tutorial](https://github.com/devoriales/goldilocks-tutorial)
-> Clone it to follow along: `git clone https://github.com/devoriales/goldilocks-tutorial.git`
+> The lab has this repo's files. Run every command below from the repo root.
 
 ---
 
 ## Learning Objectives
 
-- Access the Goldilocks dashboard via port-forward
+- Open the Goldilocks dashboard, in the lab and on your own cluster
 - Read the comparison tables (current vs recommended)
 - Understand what Guaranteed and Burstable YAML snippets mean
-- Identify which deployments are over-provisioned vs under-provisioned
+- Identify which Deployments are over-provisioned vs under-provisioned
 
 ---
 
 ## Step 1: Open the Dashboard
 
+The dashboard is the Service `goldilocks-dashboard` in namespace `goldilocks`, port 80, which forwards to the dashboard container's port 8080.
+
+**In the lab**, open the lab's dashboard link. The lab maps the dashboard to its port 80, so the link goes straight to it. The dashboard redirects `/` to `/namespaces`.
+
+**On your own cluster**, forward a local port to the Service:
+
 ```bash
 kubectl -n goldilocks port-forward svc/goldilocks-dashboard 8080:80
 ```
 
-Leave this running in your terminal. Open a browser and navigate to:
-
-```
-http://localhost:8080
-```
-
-You'll be redirected to `http://localhost:8080/namespaces`.
+Leave it running in your terminal and open `http://localhost:8080` in a browser. You'll be redirected to `http://localhost:8080/namespaces`.
 
 ---
 
@@ -48,14 +48,14 @@ Click **metrics-app** to open the dashboard for that namespace.
 
 ## What You'll See
 
-The dashboard URL is:
+The page path is:
 
 ```
-http://localhost:8080/dashboard/metrics-app
+/dashboard/metrics-app
 ```
 
-The page shows one section per deployment. Each deployment section has:
-- The deployment name
+The page shows one section per workload. Each section has:
+- The workload name
 - A **Guaranteed QoS** comparison table
 - A **Burstable QoS** comparison table
 - A copy-pasteable YAML snippet for each
@@ -66,20 +66,26 @@ The page shows one section per deployment. Each deployment section has:
 
 The table format is: **[current setting]** → [icon] → **[recommended value]**
 
+- `=` icon: the current value equals the recommendation
 - `<` icon (warning): current value is **lower** than recommended (under-provisioned)
 - `>` icon (warning): current value is **higher** than recommended (over-provisioned)
+- `!` icon (error): the value is not set
 
-### frontend — Over-Provisioned
+Since v4.16.0 the dashboard also marks a container whose requests and limits already equal the target.
+
+The numbers below are examples from the lab. The frontend's are the same everywhere (they are the recommender's floor); the api's and the worker's depend on the load your cluster saw.
+
+### frontend: Over-Provisioned
 
 ```
 Guaranteed QoS:
-  CPU Request:    500m  >  15m    ← 33× over-provisioned
+  CPU Request:    500m  >  15m
   CPU Limit:      500m  >  15m
-  Memory Request: 512Mi >  100Mi  ← 5× over-provisioned
+  Memory Request: 512Mi >  100Mi
   Memory Limit:   512Mi >  100Mi
 ```
 
-The frontend (nginx serving static files) consumes almost no CPU. The current setting of `500m / 512Mi` is massively over-provisioned. The Goldilocks YAML for Guaranteed mode:
+The frontend (nginx serving a static page) uses almost no CPU or memory. `15m / 100Mi` is the floor this tutorial sets on the recommender, so the real gap is larger still: the request is at least 33 times the CPU and 5 times the memory the frontend needs. The Goldilocks YAML for Guaranteed mode:
 
 ```yaml
 resources:
@@ -91,47 +97,47 @@ resources:
     memory: 100Mi
 ```
 
-### api — Under-Provisioned Requests
+### api: Under-Provisioned Requests
 
 ```
 Guaranteed QoS:
-  CPU Request:    10m   <  126m   ← 12× under-provisioned
-  CPU Limit:      200m  >  126m   ← limit is fine
-  Memory Request: 32Mi  <  156Mi  ← under-provisioned
-  Memory Limit:   128Mi <  156Mi  ← too low, OOMKill risk!
+  CPU Request:    10m   <  50m
+  CPU Limit:      200m  >  50m
+  Memory Request: 32Mi  <  100Mi
+  Memory Limit:   128Mi >  100Mi
 ```
 
-The api pod requests only `10m` CPU but uses `~126m`. It's being severely CPU throttled under load. Also the memory limit of `128Mi` is below VPA's target of `156Mi` — this pod could OOMKill. The YAML for Guaranteed:
+The api requests `10m` CPU but uses more under the load generator's traffic. It is **not** throttled: throttling comes from the CPU limit, and its limit of `200m` is well above what it uses. The low request does two other things. The scheduler reserves only 10m for each api Pod, so it can pack more onto the node than the node can serve, and when the node is busy the api's share of CPU follows its small request. A memory target of exactly `100Mi` is the floor again: the api uses less. The YAML for Guaranteed:
 
 ```yaml
 resources:
   requests:
-    cpu: 126m
-    memory: 156Mi
-  limits:
-    cpu: 126m
-    memory: 156Mi
-```
-
-### worker — Under-Provisioned CPU, Mixed Memory
-
-```
-Guaranteed QoS:
-  CPU Request:    50m   <  163m   ← 3× under-provisioned
-  CPU Limit:      1000m >  163m   ← overly generous limit
-  Memory Request: 32Mi  <  100Mi  ← under-provisioned
-  Memory Limit:   128Mi >  100Mi  ← slightly over-provisioned
-```
-
-The worker runs a tight CPU loop and needs `163m` CPU, but only requests `50m` — it will always be throttled. The YAML for Guaranteed:
-
-```yaml
-resources:
-  requests:
-    cpu: 163m
+    cpu: 50m
     memory: 100Mi
   limits:
-    cpu: 163m
+    cpu: 50m
+    memory: 100Mi
+```
+
+### worker: Under-Provisioned CPU Request
+
+```
+Guaranteed QoS:
+  CPU Request:    50m   <  126m
+  CPU Limit:      1000m >  126m
+  Memory Request: 32Mi  <  100Mi
+  Memory Limit:   128Mi >  100Mi
+```
+
+The worker runs a steady loop that uses about `100m` CPU and requests only `50m`. Its `1000m` limit means it is never throttled; like the api, it loses out when the node is busy and misleads the scheduler. The YAML for Guaranteed:
+
+```yaml
+resources:
+  requests:
+    cpu: 126m
+    memory: 100Mi
+  limits:
+    cpu: 126m
     memory: 100Mi
 ```
 
@@ -139,39 +145,39 @@ resources:
 
 ## Guaranteed vs Burstable YAML
 
-The dashboard generates two YAML snippets per deployment:
+The dashboard generates two YAML snippets per workload:
 
 ### Guaranteed QoS
 
-Requests equal limits. The pod gets a fixed resource allocation. Kubernetes guarantees these resources will always be available to the pod.
+Requests equal limits, for CPU and memory, in every container. Kubernetes reserves a Pod's requests whatever its QoS class; what Guaranteed adds is that the Pod is the last candidate for the kernel's OOM killer when the node runs out of memory, and when it requests whole CPUs it can get exclusive CPUs on nodes that use the static CPU manager policy. A Guaranteed container is still OOM-killed when it exceeds its own memory limit.
 
 ```yaml
 resources:
   requests:
-    cpu: 126m      # = VPA target
-    memory: 156Mi  # = VPA target
+    cpu: 50m       # = VPA target
+    memory: 100Mi  # = VPA target
   limits:
-    cpu: 126m      # = requests
-    memory: 156Mi  # = requests
+    cpu: 50m       # = requests
+    memory: 100Mi  # = requests
 ```
 
 **Best for:** Latency-sensitive services, databases, anything that needs predictable performance.
 
 ### Burstable QoS
 
-Requests are set to VPA's `lowerBound` (minimum safe), limits are set to VPA's `upperBound`. The pod can burst above its request up to the limit when resources are available.
+Requests are set to the VPA's `lowerBound` and limits to its `upperBound`. The Pod can use more than its request, up to the limit, when the node has CPU or memory to spare. Example from the api a few minutes after the label:
 
 ```yaml
 resources:
   requests:
-    cpu: 19m       # = VPA lowerBound
-    memory: 100Mi  # = VPA lowerBound
+    cpu: 25m         # = VPA lowerBound
+    memory: 100Mi    # = VPA lowerBound
   limits:
-    cpu: 9658m     # = VPA upperBound (still converging — see below)
-    memory: 11944Mi
+    cpu: 2334m       # = VPA upperBound (padded for short history, see below)
+    memory: 1557Mi
 ```
 
-> ⚠️ **Burstable limits are often unrealistically high early on.** The `upperBound` from VPA takes approximately 8 days of data to converge. In the example above, `9658m CPU` and `11944Mi memory` for an httpbin container is not realistic. When using Burstable mode, set limits manually based on your knowledge of the workload, not blindly from the upper bound. See Lesson 09 for the full guidance.
+> ⚠️ **Burstable limits are unrealistically high early on.** The `upperBound` is the 95th percentile plus a 15% margin, multiplied by `1 + 1/days of history`. With minutes of history that factor is huge, so the limit is several cores, even tens of cores in the first minutes; at 12 hours it is x3, at 24 hours x2, and after a week x1.14. Memory history is kept as one peak per 24 hours over 8 days. The `lowerBound` moves too: it starts low and rises during the first hour. Do not copy these limits; Lesson 07 sets requests and limits from the `target` instead.
 
 **Best for:** Batch jobs, background workers, services with variable load.
 
@@ -179,39 +185,56 @@ resources:
 
 ## The Cost Estimation Feature
 
-The dashboard includes an optional cost estimation sidebar. You can enter:
-- A cloud provider (AWS, GCP)
-- Instance type
-- Or manual cost per CPU-hour and cost per GB of memory
-
-This shows you the approximate monthly cost of your current configuration vs the recommended configuration. For our over-provisioned frontend with `500m CPU / 512Mi` memory, the savings from dropping to `15m CPU / 100Mi` are significant.
-
-> 💡 The cost estimation is best-effort and assumes 100% resource usage. Treat it as a directional indicator, not a billing forecast.
+Goldilocks can add cost estimates to the dashboard. To do that it fetches prices from `insights.fairwinds.com` (the dashboard flag `--enable-cost`, on by default). The lab cannot reach that service, so this tutorial's values file turns the flag off (`dashboard.flags.enable-cost: false` in `manifests/01-goldilocks/values.yaml`) and the dashboard does not offer cost estimates.
 
 ---
 
 ## Verification
 
-With the port-forward running:
+The dashboard also serves its data as JSON at `/api/<namespace>`. Reach it through the API server's service proxy, which needs no port-forward and works the same in the lab and on your own cluster:
 
 ```bash
-# Dashboard is accessible
-curl -sL http://localhost:8080/namespaces | grep metrics-app
-# Should return HTML containing: metrics-app
+# Dashboard is healthy
+kubectl get --raw /api/v1/namespaces/goldilocks/services/goldilocks-dashboard:80/proxy/health
+# Should print: OK
 
-# Dashboard shows deployment data
-curl -sL http://localhost:8080/dashboard/metrics-app | grep -c "Deployment"
-# Should return: 4 (one per deployment)
+# Workloads the dashboard shows for metrics-app
+kubectl get --raw /api/v1/namespaces/goldilocks/services/goldilocks-dashboard:80/proxy/api/metrics-app \
+  | jq '.Namespaces["metrics-app"].workloads | keys'
+```
+
+Expected output:
+
+```json
+[
+  "api",
+  "frontend",
+  "load-generator",
+  "worker"
+]
+```
+
+One workload's recommendation, as the dashboard sees it:
+
+```bash
+kubectl get --raw /api/v1/namespaces/goldilocks/services/goldilocks-dashboard:80/proxy/api/metrics-app \
+  | jq '.Namespaces["metrics-app"].workloads.frontend.containers.nginx | {requests, limits, target}'
 ```
 
 ---
 
 ## Stop the Port-Forward
 
-When done, press `Ctrl+C` in the terminal running the port-forward. The dashboard pod continues running — you can port-forward again any time.
+On your own cluster, press `Ctrl+C` in the terminal running the port-forward when you are done. The dashboard Pod keeps running, and you can port-forward again any time.
+
+---
+
+## Practice in the Lab
+
+The second lab of the [Goldilocks course on devoriales.com](https://devoriales.com/quiz/21/goldilocks-tutorial) follows this lesson. You turn Goldilocks on for `metrics-app` and read the first recommendations from the VPA and on the dashboard, opened with the lab's dashboard link. Each step is checked when you finish it.
 
 ---
 
 ## What's Next
 
-In [Lesson 07](../07-applying-recommendations/), you'll take the recommended YAML from the dashboard and apply it to the actual deployments. You'll observe pods restart with new resource settings and verify the QoS class has changed.
+In [Lesson 07](../07-applying-recommendations/), you'll take the recommendations and apply them to the actual Deployments. Each change rolls out new Pods with the new resource settings, and you'll verify their QoS class.

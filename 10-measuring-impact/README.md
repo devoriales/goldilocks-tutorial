@@ -4,12 +4,12 @@
 
 ## Overview
 
-Goldilocks tells you *what* to change. This lesson focuses on quantifying *how much* it matters: reading VPA recommendation fields accurately, comparing recommendations to live usage correctly, and estimating the resource savings from applying them. These skills matter when you need to justify Goldilocks adoption to a team or management — or simply verify that it's doing anything useful.
+Goldilocks tells you *what* to change. This lesson focuses on quantifying *how much* it matters: reading VPA recommendation fields accurately, comparing recommendations to live usage correctly, and estimating the resource savings from applying them. These skills matter when you need to justify Goldilocks adoption to a team or management, or simply verify that it's doing anything useful.
 
-**Prerequisites:** Completed Lessons 01–09. Your `metrics-app` namespace should have VPAs with at least 24 hours of history for `target` to be meaningful.
+**Prerequisites:** Completed Lessons 01 to 09, with the `metrics-app` namespace labelled and its VPAs showing recommendations. In the lab the VPAs have minutes of history: enough to read every field and run every command, while the numbers themselves only become meaningful on a cluster where the VPAs have a day or more. The PromQL part at the end is for your own cluster; the lab has no Prometheus.
 
 > **Companion repo**: [github.com/devoriales/goldilocks-tutorial](https://github.com/devoriales/goldilocks-tutorial)
-> Clone it to follow along: `git clone https://github.com/devoriales/goldilocks-tutorial.git`
+> The sample app's manifests are in `sample-app/`. Run the commands from the repo root.
 
 ---
 
@@ -25,22 +25,22 @@ Goldilocks tells you *what* to change. This lesson focuses on quantifying *how m
 
 ## Understanding VPA Recommendation Fields
 
-Once a VPA has enough metric history, the Recommender populates its `status.recommendation` section. Read it directly:
+Within about a minute of the namespace label, the Recommender populates the VPA's `status.recommendation` section, and it updates it every minute after that. Read it directly:
 
 ```bash
 kubectl get vpa goldilocks-api -n metrics-app -o json | \
   jq '.status.recommendation.containerRecommendations[]'
 ```
 
-Example output:
+Example output, from a lab about ten minutes after the label (your numbers differ):
 
 ```json
 {
   "containerName": "httpbin",
-  "lowerBound":    { "cpu": "11m",  "memory": "131072k" },
-  "target":        { "cpu": "25m",  "memory": "262144k" },
-  "uncappedTarget":{ "cpu": "25m",  "memory": "262144k" },
-  "upperBound":    { "cpu": "1",    "memory": "2Gi" }
+  "lowerBound":    { "cpu": "15m",   "memory": "100Mi" },
+  "target":        { "cpu": "23m",   "memory": "100Mi" },
+  "uncappedTarget":{ "cpu": "23m",   "memory": "100Mi" },
+  "upperBound":    { "cpu": "3946m", "memory": "1823908019" }
 }
 ```
 
@@ -48,12 +48,14 @@ What each field means:
 
 | Field | What VPA puts here | Reliable after |
 |---|---|---|
-| `target` | ~P90 of observed usage over the history window — use this for requests | 24–48h of representative load |
-| `lowerBound` | Conservative floor; VPA won't recommend below this | 24h |
-| `upperBound` | High-percentile ceiling of observed usage — use this for limits (Burstable QoS) | **~8 days** |
-| `uncappedTarget` | The same as `target` when no `resourcePolicy` min/max is applied; diverges when a floor or ceiling is enforced | Same as `target` by default |
+| `target` | P90 of observed usage plus a 15% safety margin (for memory: P90 of the daily peaks), then kept within `minAllowed`/`maxAllowed`. Use this for requests | 24 to 48h of representative load |
+| `lowerBound` | P50 of usage plus 15%, scaled down while the history is short (it rises during the first hour). It is not a floor: the floors are `minAllowed` and the recommender's per-Pod minimum (15m / 100Mi in this tutorial) | 24h |
+| `upperBound` | P95 of usage plus 15%, multiplied by `1 + 1/days of history`: effectively unbounded at first, x3 at 12 hours, x2 at a day, x1.14 at a week. The dashboard's Burstable column uses it as the limit | **about a week** |
+| `uncappedTarget` | The target before `minAllowed`/`maxAllowed` are applied. The same as `target` when no `resourcePolicy` min/max is applied; it differs when a floor or ceiling is enforced (with Lesson 08's 25m / 128Mi policy, `target` reads 25m / 128Mi while `uncappedTarget` keeps 15m / 100Mi) | Same as `target` |
 
-> ⚠️ **The `upperBound` is not stable for approximately 8 days.** Before that it can be orders of magnitude higher than actual usage, because it models worst-case usage across a full weekly cycle. Never set pod limits to `upperBound` until the VPA has at least a week of data.
+Memory comes back in several notations: `100Mi`, plain bytes (`1823908019`) or `k` units (`131072k`). They are all quantities Kubernetes accepts.
+
+> ⚠️ **The `upperBound` shrinks for about a week.** Its multiplier is x2 after a day and x1.14 after a week, so before that it can be orders of magnitude higher than actual usage (many cores in the first minutes, as above). Never set pod limits to `upperBound` until the VPA has at least a week of data.
 
 ---
 
@@ -63,10 +65,10 @@ A common mistake is treating `kubectl top` output and VPA `target` as if they're
 
 | Source | What it shows | Time scope |
 |---|---|---|
-| `kubectl top pods` | Instantaneous CPU and memory at this moment | Single snapshot |
-| VPA `target` | ~P90 of usage observed over days of history | Statistical summary |
+| `kubectl top pods` | CPU and memory right now, averaged over a short recent window (metrics-server scrapes every 15 s) | Single snapshot |
+| VPA `target` | P90 of usage plus 15%, over the history the recommender holds (recent days weigh more) | Statistical summary |
 
-This means `kubectl top` can read *lower* than the VPA `target` when you check during a quiet period — and that's correct behavior. VPA is sizing for your normal load pattern across many observations, not a single moment.
+This means `kubectl top` can read *lower* than the VPA `target` when you check during a quiet period, and that's correct behavior. VPA is sizing for your normal load pattern across many observations, not a single moment. An idle container shows the same effect for a different reason: it uses a few millicores, and its target is the recommender's 15m / 100Mi floor.
 
 To check both side by side:
 
@@ -86,20 +88,20 @@ kubectl get deployment api -n metrics-app \
   -o jsonpath='{.spec.template.spec.containers[0].resources}'
 ```
 
-When live usage is consistently *above* the VPA `target`, the workload is bursty and the history window may be too short to have captured the peaks.
+When live usage is consistently *above* the VPA `target`, the load has grown, or the workload is bursty and the history may be too short to have captured the peaks.
 
 ---
 
 ## Checking Recommendation Freshness
 
-VPAs expose a condition that tells you when the Recommender last updated the recommendation:
+The VPA's status has no "last updated" field. Its `RecommendationProvided` condition has a `lastTransitionTime`, but that only changes when the condition flips between True and False, so on a healthy VPA it stays at the moment the first recommendation arrived. The refresh time is on the recommender's checkpoint objects (one per VPA and container), which it saves in its one-minute loop:
 
 ```bash
-kubectl get vpa goldilocks-api -n metrics-app -o json | \
-  jq '.status.conditions[] | select(.type == "RecommendationProvided")'
+kubectl get verticalpodautoscalercheckpoints -n metrics-app \
+  -o custom-columns=NAME:.metadata.name,UPDATED:.status.lastUpdateTime
 ```
 
-Check `lastTransitionTime`. If it hasn't updated in over an hour despite pods running normally, check the VPA Recommender:
+`UPDATED` should move forward every minute or two. If it stops while pods are running normally, check the VPA Recommender:
 
 ```bash
 kubectl logs -n vpa deploy/vpa-recommender --tail=50
@@ -111,26 +113,28 @@ Common causes of stale recommendations: the VPA Recommender has insufficient mem
 
 ## Exporting All Recommendations at Once
 
-The Goldilocks CLI `summary` command queries every labeled namespace and outputs a JSON object of all VPA recommendations — the same data the dashboard uses:
+The Goldilocks CLI `summary` command reads every VPA Goldilocks created, in every namespace, and outputs one JSON object with each container's recommendation next to its current requests and limits: the same data the dashboard uses. Containers hidden with the `exclude-containers` annotation (Lesson 08) are left out.
 
 ```bash
 kubectl exec -n goldilocks deploy/goldilocks-controller -- /goldilocks summary
 ```
 
-Pipe through `jq .` to explore the structure, then use `jq` filters to extract what you need. For example, to list every namespace and workload with a recommendation:
+The command also prints a short Fairwinds Insights advert after the JSON. It goes to stderr, so a pipe to `jq` sees only the JSON.
+
+Pipe through `jq .` to explore the structure, then use `jq` filters to extract what you need. The top level is `{"Namespaces": {...}}`, each namespace has a `workloads` map keyed by workload name, and each workload a `containers` map. For example, to list every workload with a recommendation, per namespace:
 
 ```bash
 kubectl exec -n goldilocks deploy/goldilocks-controller -- /goldilocks summary | \
-  jq 'keys'
+  jq '.Namespaces | map_values(.workloads | keys)'
 ```
 
-> ⚠️ The `goldilocks summary` command is documented as supported but its JSON schema is not formally versioned. Inspect the actual output with `jq .` before building automation on top of it — field names may differ across Goldilocks versions.
+> ⚠️ The `goldilocks summary` command is documented as supported but its JSON schema is not formally versioned. Inspect the actual output with `jq .` before building automation on top of it: field names may differ across Goldilocks versions.
 
 ---
 
 ## Estimating Resource Savings
 
-Savings come from over-provisioned workloads where current requests exceed VPA `target`. The `frontend` deployment in `metrics-app` is a good example — it's intentionally set to `500m` CPU with requests equal to limits (Guaranteed QoS).
+Savings come from over-provisioned workloads where current requests exceed VPA `target`. The `frontend` deployment in `metrics-app` is a good example: the sample app sets it to `500m` CPU and `512Mi` with requests equal to limits (Guaranteed QoS). If you right-sized it in Lesson 07, `bash scripts/deploy-sample-app.sh` puts the original values back (it re-applies the manifests in `sample-app/`), or follow along with the example values.
 
 ### Step 1: Get current requests
 
@@ -148,13 +152,13 @@ kubectl get vpa goldilocks-frontend -n metrics-app \
   -o jsonpath='{.status.recommendation.containerRecommendations[0].target}'
 ```
 
-Example: `{"cpu":"45m","memory":"52428k"}`
+Example: `{"cpu":"15m","memory":"100Mi"}`, the recommender's floor, because nginx serving a static page uses less than that (`25m` / `128Mi` if you kept Lesson 08's namespace policy).
 
 ### Step 3: Calculate delta
 
 ```
-CPU delta:    500m  - 45m  = 455m  per pod
-Memory delta: 512Mi - ~50Mi = ~462Mi per pod
+CPU delta:    500m  - 15m   = 485m  per pod
+Memory delta: 512Mi - 100Mi = 412Mi per pod
 ```
 
 Multiply by replica count:
@@ -175,7 +179,7 @@ monthly_mem_savings  = delta_mem_gb    × replicas × price_per_gb_per_hour     
 > ⚠️ **Important caveats about this estimate:**
 >
 > - Instance pricing is per **node**, not per pod. Savings only materialize when over-provisioning is preventing the cluster autoscaler from removing nodes or reducing node size.
-> - CPU and memory requests control **schedulable capacity** — what Kubernetes uses to decide where to place pods. Reducing them improves bin-packing density (more pods per node), which is where the real cost reduction comes from.
+> - CPU and memory requests control **schedulable capacity**: what Kubernetes uses to decide where to place pods. Reducing them improves bin-packing density (more pods per node), which is where the real cost reduction comes from.
 > - The estimate above is a ceiling. Your actual savings depend on node utilization patterns, autoscaler behavior, and instance pricing.
 
 ---
@@ -186,23 +190,68 @@ Do not use recommendations as-is when:
 
 | Situation | Why the data is unreliable | What to do instead |
 |---|---|---|
-| VPA has < 24h of data | `target` hasn't converged | Wait |
-| VPA has < 8 days of data | `upperBound` is unstable | Use `target` only; ignore `upperBound` |
+| VPA has < 24h of data | `target` has seen less than a day of load | Wait |
+| VPA has < 8 days of data | `upperBound` is still padded (x2 at a day, x1.14 at a week) and memory's 8-day peak window is not full | Use `target` only; ignore `upperBound` |
 | Pod restarts frequently | Metric history is fragmented across short-lived pod runs | Fix the crash loop first |
-| CronJob or scheduled batch | Spike-then-idle pattern inflates P90 | Exclude with `ignore-controller-kind=CronJob` or set limits manually |
+| CronJob or Job | Each run is a new Pod and the VPA sees only a few short runs | Size it from its runs; skip the kinds with `ignore-controller-kind=Job,CronJob` |
+| A long-running Pod with a short daily spike | The CPU `target` is a percentile of all samples; a 20-minute spike is under 2% of a day, so the target describes the quiet hours | Size for the spike yourself (request or limit) |
 | Only a few hours of load at constant rate | VPA may not have seen any load variation | Verify with `kubectl top` during different load periods |
 
 ---
 
-## Cost Estimation with PromQL (Optional)
+## Cost Estimation with PromQL (Optional, on your own cluster)
 
-If your cluster has Prometheus scraping kube-state-metrics v2.6+ with VPA resource collection enabled, you can calculate projected savings directly in PromQL instead of doing the arithmetic manually.
+If your cluster has Prometheus scraping kube-state-metrics, you can calculate projected savings directly in PromQL instead of doing the arithmetic manually. kube-state-metrics removed its built-in VPA metrics in v2.9.0. Today the VPA's recommendation reaches Prometheus only through a **CustomResourceState** config, and kube-state-metrics needs RBAC to `list` and `watch` `verticalpodautoscalers.autoscaling.k8s.io` and `customresourcedefinitions.apiextensions.k8s.io`.
+
+This config, in the shape of the kube-state-metrics documentation's VPA example, exposes the `target` for CPU and memory under one metric name (`kube_customresource_` is the default prefix):
+
+```yaml
+kind: CustomResourceStateMetrics
+spec:
+  resources:
+    - groupVersionKind:
+        group: autoscaling.k8s.io
+        kind: "VerticalPodAutoscaler"
+        version: "v1"
+      labelsFromPath:
+        verticalpodautoscaler: [metadata, name]
+        namespace: [metadata, namespace]
+        target_kind: [spec, targetRef, kind]
+        target_name: [spec, targetRef, name]
+      metrics:
+        - name: "verticalpodautoscaler_status_recommendation_containerrecommendations_target"
+          help: "Target memory resources the VerticalPodAutoscaler recommends for the container."
+          commonLabels:
+            unit: "byte"
+            resource: "memory"
+          each:
+            type: Gauge
+            gauge:
+              path: [status, recommendation, containerRecommendations]
+              labelsFromPath:
+                container: [containerName]
+              valueFrom: [target, memory]
+        - name: "verticalpodautoscaler_status_recommendation_containerrecommendations_target"
+          help: "Target cpu resources the VerticalPodAutoscaler recommends for the container."
+          commonLabels:
+            unit: "core"
+            resource: "cpu"
+          each:
+            type: Gauge
+            gauge:
+              path: [status, recommendation, containerRecommendations]
+              labelsFromPath:
+                container: [containerName]
+              valueFrom: [target, cpu]
+```
+
+How you pass it depends on how you run kube-state-metrics (the prometheus-community Helm chart takes it under `customResourceState.config`). The metric name is whatever your config's `name:` says, after the prefix.
 
 First verify the VPA metrics are being exposed:
 
 ```bash
 kubectl port-forward -n monitoring svc/kube-state-metrics 8080:8080
-curl -s http://localhost:8080/metrics | grep kube_verticalpodautoscaler_status_recommendation
+curl -s http://localhost:8080/metrics | grep kube_customresource_verticalpodautoscaler_status_recommendation
 ```
 
 If you see output, the metrics are available. The two metrics used below are:
@@ -210,7 +259,7 @@ If you see output, the metrics are available. The two metrics used below are:
 | Metric | What it represents |
 |---|---|
 | `kube_pod_container_resource_requests` | Current resource request per pod container (`resource="cpu"/"memory"`, `unit="core"/"byte"`) |
-| `kube_verticalpodautoscaler_status_recommendation_containerrecommendations_target` | VPA `target` recommendation per container (`resource`, `unit` match above) |
+| `kube_customresource_verticalpodautoscaler_status_recommendation_containerrecommendations_target` | VPA `target` recommendation per container (`resource`, `unit` match above), from the config above |
 
 ### CPU savings per pod container (in cores)
 
@@ -218,14 +267,16 @@ If you see output, the metrics are available. The two metrics used below are:
 clamp_min(
   kube_pod_container_resource_requests{namespace="metrics-app", resource="cpu", unit="core"}
   - on(namespace, container) group_left()
-    kube_verticalpodautoscaler_status_recommendation_containerrecommendations_target{
+    kube_customresource_verticalpodautoscaler_status_recommendation_containerrecommendations_target{
       namespace="metrics-app", resource="cpu", unit="core"
     },
   0
 )
 ```
 
-`clamp_min(..., 0)` discards negative values. A negative delta means the pod is *under-provisioned* relative to the VPA target — that's a risk to fix, not a saving to count.
+`clamp_min(..., 0)` discards negative values. A negative delta means the pod is *under-provisioned* relative to the VPA target: that's a risk to fix, not a saving to count.
+
+The join matches a pod's container to the VPA recommendation by namespace and **container name**. That works in `metrics-app`, where every container name is different. If two workloads in a namespace both have a container named `nginx`, the right-hand side has two series per match and Prometheus refuses the query ("many-to-many matching not allowed"). Then join through the workload instead (the `target_name` label above, with `kube_pod_owner` and `kube_replicaset_owner` to map each pod to its Deployment), or query one workload at a time.
 
 ### Estimated monthly CPU savings across all pods (USD)
 
@@ -236,7 +287,7 @@ sum(
   clamp_min(
     kube_pod_container_resource_requests{namespace="metrics-app", resource="cpu", unit="core"}
     - on(namespace, container) group_left()
-      kube_verticalpodautoscaler_status_recommendation_containerrecommendations_target{
+      kube_customresource_verticalpodautoscaler_status_recommendation_containerrecommendations_target{
         namespace="metrics-app", resource="cpu", unit="core"
       },
     0
@@ -253,7 +304,7 @@ sum(
   clamp_min(
     kube_pod_container_resource_requests{namespace="metrics-app", resource="memory", unit="byte"}
     - on(namespace, container) group_left()
-      kube_verticalpodautoscaler_status_recommendation_containerrecommendations_target{
+      kube_customresource_verticalpodautoscaler_status_recommendation_containerrecommendations_target{
         namespace="metrics-app", resource="memory", unit="byte"
       },
     0
@@ -262,7 +313,7 @@ sum(
 ```
 
 > ⚠️ **These numbers are ceilings, not guarantees:**
-> - Prices vary by cloud provider, region, and instance family — always replace the placeholder values.
+> - Prices vary by cloud provider, region, and instance family: always replace the placeholder values.
 > - Savings only materialize if the cluster autoscaler can reclaim nodes when requests shrink. Over-provisioned requests waste schedulable capacity; reducing them improves bin-packing density, which is where the real cost reduction comes from.
 > - The `on(namespace, container) group_left()` join produces one row per pod. During a rolling update, old and new pods briefly coexist, producing duplicate rows. Use `sum()` to aggregate, as shown in the queries above.
 
@@ -278,9 +329,9 @@ kubectl get vpa -n metrics-app
 kubectl get vpa goldilocks-frontend -n metrics-app -o json | \
   jq '.status.recommendation.containerRecommendations[]'
 
-# Check when recommendations were last updated
-kubectl get vpa goldilocks-api -n metrics-app -o json | \
-  jq '.status.conditions[] | select(.type == "RecommendationProvided")'
+# Check when recommendations were last refreshed
+kubectl get verticalpodautoscalercheckpoints -n metrics-app \
+  -o custom-columns=NAME:.metadata.name,UPDATED:.status.lastUpdateTime
 
 # Export all recommendations as JSON
 kubectl exec -n goldilocks deploy/goldilocks-controller -- /goldilocks summary | jq .

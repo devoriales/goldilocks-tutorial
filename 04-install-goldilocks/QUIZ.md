@@ -1,4 +1,4 @@
-# Quiz — Lesson 04: Installing Goldilocks
+# Quiz: Lesson 04, Installing Goldilocks
 
 ## Question 1
 
@@ -15,26 +15,26 @@
 
 - A. Goldilocks automatically labels all namespaces in the cluster
 - B. The dashboard shows an error: "VPA not found"
-- C. Nothing — the controller waits for namespaces labeled `goldilocks.fairwinds.com/enabled=true`
+- C. Nothing: the controller waits for namespaces labeled `goldilocks.fairwinds.com/enabled=true`
 - D. Goldilocks creates VPA objects for every namespace in the cluster
 
 ## Question 3
 
-**Your Goldilocks pod shows `ImagePullBackOff`. The describe output shows it is trying to pull `quay.io/fairwinds/goldilocks:v4.15.1`. What is the fix?**
+**Your Goldilocks pod shows `ImagePullBackOff`. The describe output shows it is trying to pull `quay.io/fairwinds/goldilocks:v4.16.5`. What is the fix?**
 
-- A. The image doesn't exist — downgrade to v4.14.0
+- A. The v4.16.5 image does not exist anywhere; downgrade to v4.14.0
 - B. Add `imagePullPolicy: Never` to avoid pulling from registries
-- C. The `quay.io` registry was deprecated in v4.15.0. Override `image.repository` in values.yaml to `us-docker.pkg.dev/fairwinds-ops/oss/goldilocks`
+- C. Fairwinds moved the image in v4.15.0 and `quay.io` has no v4.15 or later tags. Set `image.repository` to `us-docker.pkg.dev/fairwinds-ops/oss/goldilocks` (the chart's default) in your values
 - D. Create an ImagePullSecret for the quay.io registry
 
 ## Question 4
 
-**Why does the values.yaml set `vpa.enabled: false` and `metrics-server.enabled: false`?**
+**The lesson's values file sets `vpa.enabled: false` and `metrics-server.enabled: false`. What do these two lines do?**
 
-- A. Goldilocks doesn't actually need VPA or metrics-server to work
-- B. These flags disable bundled sub-charts because we already installed VPA and metrics-server separately in Lesson 02 — installing them twice would cause conflicts
-- C. VPA and metrics-server must be installed after Goldilocks, not before
-- D. These are deprecated flags that have no effect
+- A. They tell Goldilocks it can work without the VPA and metrics-server
+- B. They keep the chart's bundled VPA and metrics-server sub-charts off, which is already the chart's default, so the cluster keeps the one VPA and metrics-server installed in steps 1 and 2
+- C. They delay the VPA and metrics-server until after Goldilocks is installed
+- D. They stop the Goldilocks dashboard from reading VPA objects and node metrics
 
 ---
 
@@ -42,7 +42,7 @@
 
 | Question | Correct Answer | Explanation |
 |----------|---------------|-------------|
-| 1 | **B** | Goldilocks installs two Deployments: the **controller**, which watches for labeled namespaces and manages VPA objects, and the **dashboard**, a web UI that reads VPA recommendations and presents them visually. The VPA recommender and updater are separate VPA components installed in a different step. |
-| 2 | **C** | The Goldilocks controller uses a namespace label (`goldilocks.fairwinds.com/enabled=true`) as a trigger. Until you add this label to at least one namespace, the controller takes no action and the dashboard shows "No namespaces found." This is by design — Goldilocks is opt-in per namespace. |
-| 3 | **C** | Goldilocks v4.15.0 moved its container image from `quay.io/fairwinds/goldilocks` to `us-docker.pkg.dev/fairwinds-ops/oss/goldilocks`. The old registry is deprecated and pulls will fail. The fix is to set `image.repository: us-docker.pkg.dev/fairwinds-ops/oss/goldilocks` in your Helm values. |
-| 4 | **B** | The Goldilocks Helm chart includes optional sub-charts for VPA and metrics-server as a convenience. Setting `enabled: false` disables them. Since we installed standalone VPA (in the `vpa` namespace) and metrics-server (in `kube-system`) in Lesson 02, installing them again via Goldilocks would create ServiceAccount conflicts and duplicate components. Always install VPA and metrics-server independently for better control. |
+| 1 | **B** | Goldilocks installs two Deployments: the **controller**, which watches for labeled namespaces and manages VPA objects, and the **dashboard**, a web UI that reads VPA recommendations and shows them. The VPA recommender and updater are separate VPA components, installed in step 2. |
+| 2 | **C** | The Goldilocks controller uses a namespace label (`goldilocks.fairwinds.com/enabled=true`) as its trigger. Until at least one namespace carries it, the controller creates nothing and the dashboard lists no namespaces. Goldilocks is opt-in per namespace unless you turn on on-by-default mode (Lesson 08). |
+| 3 | **C** | Goldilocks v4.15.0 moved its image from `quay.io/fairwinds/goldilocks` to `us-docker.pkg.dev/fairwinds-ops/oss/goldilocks`, and no v4.15 or later tag was ever pushed to `quay.io`. A is wrong: v4.16.5 exists, in the new registry. B is wrong: with `Never` the kubelet only uses an image already on the node, and this one is not there. D is wrong: a pull secret cannot fetch a tag that does not exist. |
+| 4 | **B** | The Goldilocks chart includes optional sub-charts for the VPA and metrics-server. Both are off by default; setting them to `false` makes that visible in the values file. Turned on, `vpa.enabled` would install Fairwinds' VPA chart (VPA 1.7.1) next to the VPA 1.8.1 from step 2. A is wrong: Goldilocks needs both, it only does not install them. C is wrong: the order is metrics-server, then the VPA, then Goldilocks, and these flags do not change it. D is wrong: the dashboard reads VPA objects whoever installed the VPA. |

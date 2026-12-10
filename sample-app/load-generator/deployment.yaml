@@ -23,15 +23,18 @@ spec:
         command:
         - sh
         - -c
-        # One request to the frontend and two to the api, then a fixed pause,
-        # forever. The rate never changes, so the usage the VPA measures is
-        # steady and its recommendations settle. (The VPA samples usage with
-        # or without traffic; the traffic only gives the api work to do.)
+        # One request to the frontend and two to the api (one of them asks
+        # for 1 MiB of random bytes, which keeps the api busy), then a fixed
+        # pause, forever. The rate never changes, so the usage the VPA
+        # measures is steady and its recommendations settle. (The VPA samples
+        # usage with or without traffic; the traffic only gives the api work.)
+        # Measured in the lab: about 65m CPU per api replica, about 55m for
+        # this container.
         - |
           while true; do
             wget -q -T 5 -O /dev/null http://frontend/ || true
             wget -q -T 5 -O /dev/null http://api/get || true
-            wget -q -T 5 -O /dev/null http://api/bytes/65536 || true
+            wget -q -T 5 -O /dev/null http://api/bytes/1048576 || true
             sleep 0.2
           done
         resources:

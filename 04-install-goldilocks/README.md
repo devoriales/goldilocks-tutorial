@@ -310,7 +310,7 @@ Use it to rebuild the stack quickly, or on your own cluster. `STOP_AFTER=vpa bas
 ### Controller
 
 The controller watches for namespaces labeled with `goldilocks.fairwinds.com/enabled=true`. When it finds one, it:
-- Creates a `VerticalPodAutoscaler` object for each top-level workload of the Pods running there: a Deployment, StatefulSet, DaemonSet or CronJob, or a Job or ReplicaSet with no owner. It finds workloads from their running Pods, so a workload scaled to 0 gets no VPA.
+- Creates a `VerticalPodAutoscaler` object for each top-level workload there: every Deployment, StatefulSet, DaemonSet and CronJob, and every Job or ReplicaSet with no owner. It lists the workloads themselves, so a workload scaled to 0 still gets a VPA, which reports `NoPodsMatched` and no recommendation until a Pod runs.
 - Names each VPA `goldilocks-<workload-name>`
 - Sets the VPA's update mode to `Off` (the VPA only recommends and never touches a Pod), unless the namespace or workload asks for another mode (Lesson 08)
 - Deletes the VPA if the workload is removed or the label is removed

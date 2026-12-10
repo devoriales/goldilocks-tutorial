@@ -1,10 +1,12 @@
-# frontend deployment AFTER applying Goldilocks Guaranteed recommendations
-# These values are illustrative — use actual values from your Goldilocks dashboard.
-# Typical VPA recommendation for nginx:alpine under light load:
-#   CPU target:  ~4m (vs original 500m request)
-#   Memory target: ~12Mi (vs original 512Mi request)
+# frontend AFTER applying the Goldilocks Guaranteed recommendation (Lesson 07).
 #
-# Using Guaranteed QoS: requests == limits
+# Guaranteed QoS: every container's CPU and memory requests equal its limits.
+# The values below are the VPA's floor in this tutorial (15m CPU / 100Mi memory,
+# set in manifests/00-vpa/values.yaml). nginx serving a static page uses far
+# less than that, so its recommendation IS the floor. Read your own target
+# first and use it if it differs:
+#   kubectl -n metrics-app get vpa goldilocks-frontend \
+#     -o jsonpath='{.status.recommendation.containerRecommendations[0].target}'
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -25,17 +27,17 @@ spec:
     spec:
       containers:
       - name: nginx
-        image: nginx:alpine
+        image: docker.io/library/nginx:1.30.9-alpine@sha256:f4d899d80aace5e118306956588eb256be0a1bcac97058d98e4788cd1c9082d5
         ports:
         - containerPort: 80
         resources:
-          # AFTER: Goldilocks Guaranteed recommendation applied
-          # Before: requests=500m/512Mi, limits=500m/512Mi
-          # After:  requests=4m/12Mi,    limits=4m/12Mi
-          # Result: QoS class unchanged (Guaranteed), but massive cost reduction
+          # Before: requests = limits = 500m / 512Mi
+          # After:  requests = limits = the VPA's target (15m / 100Mi here)
+          # QoS class stays Guaranteed; the node keeps 485m CPU and 412Mi
+          # memory per replica free for other Pods.
           requests:
-            cpu: 4m        # Replace with your dashboard's Guaranteed CPU value
-            memory: 12Mi   # Replace with your dashboard's Guaranteed memory value
+            cpu: 15m
+            memory: 100Mi
           limits:
-            cpu: 4m        # Same as request = Guaranteed QoS
-            memory: 12Mi   # Same as request = Guaranteed QoS
+            cpu: 15m
+            memory: 100Mi

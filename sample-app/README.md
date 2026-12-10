@@ -1,77 +1,90 @@
-# metrics-app — Sample Application
+# metrics-app: Sample Application
 
-The `metrics-app` is a three-service demo application with **intentionally wrong resource settings** so Goldilocks can show interesting, varied recommendations.
+`metrics-app` is a four-workload demo application with **intentionally wrong resource
+settings**, so Goldilocks has something to recommend. Every image is pinned by tag and
+digest, and every workload runs at a steady rate, so the VPA's recommendations settle
+instead of jumping around.
 
-## The Problem
+## The workloads
 
-| Service | Image | Misconfiguration | QoS Class | What Goldilocks Will Show |
-|---------|-------|-----------------|-----------|--------------------------|
-| `frontend` | nginx:alpine | **Over-provisioned** — requests 500m CPU / 512Mi memory, but actually uses ~2m / ~10Mi | Guaranteed | Recommends dramatic reduction (saves money) |
-| `api` | kennethreitz/httpbin | **Under-provisioned requests** — requests 10m CPU / 32Mi memory, but actually uses ~50m / ~80Mi | Burstable | Recommends increasing requests (improves stability) |
-| `worker` | python:3.11-alpine | **Mismatched** — low request (50m CPU / 32Mi) vs high limit (1000m CPU / 128Mi) | Burstable | Shows lowerBound vs upperBound divergence |
-| `load-generator` | busybox | Sends HTTP requests to frontend and api every second | Best-effort-ish | Generates traffic so VPA has data |
+| Deployment | Image | Replicas | Requests | Limits | QoS class | What is wrong |
+|---|---|---|---|---|---|---|
+| `frontend` | `nginx:1.30.9-alpine` | 2 | 500m / 512Mi | 500m / 512Mi | Guaranteed | **Over-provisioned**: serving a small page uses a few millicores and a few Mi |
+| `api` | `ghcr.io/mccutchen/go-httpbin:2.26.0` | 2 | 10m / 32Mi | 200m / 128Mi | Burstable | **Under-requested CPU**: steady traffic uses several times its 10m request (memory use is a few Mi) |
+| `worker` | `python:3.15.3-alpine` | 1 | 50m / 32Mi | 1000m / 128Mi | Burstable | **Mis-sized**: uses about 100m all the time, twice its request, with a limit ten times that |
+| `load-generator` | `busybox:1.38.0` | 1 | 10m / 8Mi | 100m / 32Mi | Burstable | Sends one request to `frontend` and two to `api`, then waits 0.2 s, forever |
 
-## Why These Misconfigurations?
+The api runs [go-httpbin](https://github.com/mccutchen/go-httpbin), a maintained Go port
+of httpbin with the same endpoints (`/get`, `/bytes/<n>`, ...). It replaces the
+`kennethreitz/httpbin` image, which was last built in 2018 and exists for amd64 only.
+go-httpbin listens on port 8080; the `api` Service maps port 80 to it.
+
+## Why these settings
 
 ### Over-provisioned frontend
 
-Kubernetes schedules pods based on **requests**, not limits. When frontend requests 500m CPU, the scheduler reserves that capacity on a node — even if nginx only uses 2m. At scale, this wastes money on node capacity that's never used.
+Kubernetes schedules Pods by their **requests**. A frontend replica that requests 500m
+CPU and 512Mi memory takes that much of the node's allocatable capacity whether nginx
+uses it or not. Goldilocks will recommend the VPA's floor for it (15m CPU / 100Mi
+memory in this tutorial, see `manifests/00-vpa/values.yaml`), because nginx uses less
+than that.
 
-VPA's Goldilocks recommendation for frontend will be much lower than what's currently requested. This demonstrates the cost savings opportunity.
+### Under-requested api
 
-### Under-provisioned api
+A CPU **request** does not slow a container down; only a CPU **limit** does (the kernel
+throttles a container that reaches it). The api's 200m limit is well above what it
+uses, so it is not throttled. What the low requests do:
 
-httpbin (Python/Gunicorn) actually uses ~50m CPU and ~80Mi memory at steady state. With only 10m CPU requested:
-- The kernel throttles the container aggressively via CFS scheduler
-- Responses are slow even under light load — latency increases
+- the scheduler counts the api as needing almost nothing, so it can pack the node with
+  more Pods than it can really serve;
+- when the node is busy, CPU is shared in proportion to requests, so the api gets a
+  small share;
+- its memory is not the problem: it uses a few Mi, well under its 32Mi request and
+  128Mi limit (a memory request never causes an OOM kill; exceeding the memory
+  **limit** does).
 
-With only 32Mi memory requested (vs ~80Mi actual usage):
-- VPA will recommend higher memory requests to prevent scheduler eviction under pressure
-- The memory limit (128Mi) is set high enough to avoid OOMKills while the tutorial runs
+Goldilocks will recommend raising the CPU request well above 10m. It will also show
+100Mi for memory, but that is the VPA's floor (see `manifests/00-vpa/values.yaml`), not
+something the api needs.
 
-VPA will recommend significantly increasing both CPU and memory requests.
+### Mis-sized worker
 
-### Mismatched worker
-
-The worker runs CPU-intensive computation in bursts (factorial calculations). It needs significant CPU during computation cycles but very little at rest. The current settings:
-- Request (50m): too low for computation bursts
-- Limit (1000m): excessive headroom
-
-VPA's `lowerBound` (based on idle) and `upperBound` (based on spikes) will diverge significantly, showing learners why the Burstable QoS class is appropriate here.
+The worker does 10 ms of work every 100 ms, about 100m of CPU, all the time. It requests
+half of that, and its 1000m limit is ten times what it uses. It is never throttled; it
+is simply counted as smaller than it is. Its recommendation sits above the floor, so it
+shows what a recommendation for a busy container looks like.
 
 ## Deploying
 
 ```bash
-# Deploy everything at once
+# Everything at once, waiting for each rollout
 bash scripts/deploy-sample-app.sh
 
-# Or manually, in order:
+# Or by hand, in order
 kubectl apply -f sample-app/namespace.yaml
 kubectl apply -f sample-app/frontend/
 kubectl apply -f sample-app/api/
 kubectl apply -f sample-app/worker/
 kubectl apply -f sample-app/load-generator/
 
-# Verify all pods are running
 kubectl get pods -n metrics-app
 ```
 
-## Important: Goldilocks Label
+## The Goldilocks label
 
-The namespace is created **without** the `goldilocks.fairwinds.com/enabled=true` label. Adding that label is the hands-on exercise in Lesson 05. Do not add it when first deploying the app.
+The namespace is created **without** the `goldilocks.fairwinds.com/enabled=true` label.
+Adding it is the exercise in Lesson 05. Goldilocks finds workloads from their running
+Pods, so it creates a VPA for each of the four Deployments once the label is there; no
+Service is needed for that (the worker has none).
 
-## Expected Pod Status
-
-After deployment (allow 2-3 minutes for images to pull):
+## Expected Pods
 
 ```
 NAME                              READY   STATUS    RESTARTS   AGE
-api-...                           1/1     Running   0          2m
-api-...                           1/1     Running   0          2m
-frontend-...                      1/1     Running   0          2m
-frontend-...                      1/1     Running   0          2m
-load-generator-...                1/1     Running   0          2m
-worker-...                        1/1     Running   0          2m
+api-<hash>                        1/1     Running   0          40s
+api-<hash>                        1/1     Running   0          40s
+frontend-<hash>                   1/1     Running   0          40s
+frontend-<hash>                   1/1     Running   0          40s
+load-generator-<hash>             1/1     Running   0          40s
+worker-<hash>                     1/1     Running   0          40s
 ```
-
-> ⚠️ The `api` pods (httpbin) may take 60-90 seconds to start due to Python/Gunicorn initialization. This is normal.

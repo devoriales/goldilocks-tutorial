@@ -18,22 +18,29 @@ spec:
     spec:
       containers:
       - name: load-generator
-        image: busybox
+        # busybox, pinned by tag and digest.
+        image: docker.io/library/busybox:1.38.0@sha256:a46257e06c82ad85242d0d38077d0a52d9896389ca60a1a59d3463db586e5fa4
         command:
         - sh
         - -c
-        # Sends requests to frontend and api continuously so VPA has traffic data.
-        # Without load, VPA recommendations may take longer to appear.
+        # One request to the frontend and two to the api (one of them asks
+        # for 1 MiB of random bytes, which keeps the api busy), then a fixed
+        # pause, forever. The rate never changes, so the usage the VPA
+        # measures is steady and its recommendations settle. (The VPA samples
+        # usage with or without traffic; the traffic only gives the api work.)
+        # Measured in the lab: about 65m CPU per api replica, about 55m for
+        # this container.
         - |
           while true; do
-            wget -q -O /dev/null http://frontend/ 2>/dev/null || true
-            wget -q -O /dev/null http://api/get 2>/dev/null || true
-            sleep 1
+            wget -q -T 5 -O /dev/null http://frontend/ || true
+            wget -q -T 5 -O /dev/null http://api/get || true
+            wget -q -T 5 -O /dev/null http://api/bytes/1048576 || true
+            sleep 0.2
           done
         resources:
           requests:
             cpu: 10m
             memory: 8Mi
           limits:
-            cpu: 50m
+            cpu: 100m
             memory: 32Mi

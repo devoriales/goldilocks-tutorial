@@ -18,20 +18,24 @@ spec:
     spec:
       containers:
       - name: httpbin
-        image: kennethreitz/httpbin
+        # go-httpbin: a maintained Go port of httpbin (same endpoints, such as
+        # /get and /bytes/<n>), multi-arch, pinned by tag and digest.
+        image: ghcr.io/mccutchen/go-httpbin:2.26.0@sha256:873b4fdb27fe7cc66fa12cb9362574e1b0bf31df7ca8a71b2502988327a0b8a4
         ports:
-        - containerPort: 80
+        - containerPort: 8080
         resources:
           # INTENTIONALLY UNDER-PROVISIONED REQUESTS for the tutorial.
-          # httpbin (Python/Gunicorn) typically uses ~50m CPU and ~80Mi memory.
-          # Requesting only 10m CPU causes aggressive throttling under load.
-          # Memory request (32Mi) is below actual usage (~80Mi) — VPA will recommend higher.
-          # Limits are generous enough for the pod to run stably.
-          # Goldilocks will recommend significantly higher request values.
+          # The load generator keeps a steady stream of requests on this API,
+          # so it uses more CPU than the 10m it requests. A request does not
+          # throttle a container (only a CPU limit does); a request this low
+          # lets the scheduler pack the node as if the API needed almost
+          # nothing, and gives it a small share of CPU when the node is busy.
+          # The 32Mi memory request is below the VPA's 100Mi floor, so
+          # Goldilocks will recommend raising both requests.
           requests:
             cpu: 10m
             memory: 32Mi
           limits:
             cpu: 200m
             memory: 128Mi
-        # requests != limits → QoS class: Burstable
+        # Requests differ from limits: QoS class Burstable.

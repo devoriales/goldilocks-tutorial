@@ -1,6 +1,6 @@
 # Right-Sizing Kubernetes: A Practical Goldilocks Tutorial
 
-> A hands-on, 9-lesson tutorial for Kubernetes administrators who want data-driven resource recommendations — not guesswork.
+> A hands-on, 10-lesson tutorial for Kubernetes administrators who want data-driven resource recommendations — not guesswork.
 
 ---
 
@@ -41,6 +41,7 @@ Throughout these lessons you will:
 7. **Apply** recommendations and verify QoS class changes
 8. **Configure** advanced options: container exclusions, VPA bounds, on-by-default mode
 9. **Plan** for production: the 8-day convergence window, CI/CD integration, and multi-namespace strategy
+10. **Measure** impact: read VPA recommendation fields accurately, compare to live usage, and estimate cost savings
 
 ---
 
@@ -57,6 +58,7 @@ Throughout these lessons you will:
 | 07 | [Applying Recommendations](07-applying-recommendations/) | ~20 min | kubectl set resources, QoS verification, goldilocks summary |
 | 08 | [Advanced Configuration](08-advanced-configuration/) | ~15 min | Container exclusions, VPA bounds, on-by-default |
 | 09 | [Production Considerations](09-production-considerations/) | ~15 min | 8-day convergence, CI/CD, multi-namespace |
+| 10 | [Measuring Impact](10-measuring-impact/) | ~15 min | VPA recommendation fields, comparing to live usage, cost estimation |
 
 **Reference:** [Goldilocks Cheatsheet](goldilocks-cheatsheet/) — all commands and configuration options in one place
 
@@ -75,7 +77,7 @@ Throughout these lessons you will:
 
 ### Estimated Time
 
-The full series takes approximately **2.5 to 3 hours**. Each lesson is short and focused (~10-20 min). Lessons 02-09 require a running k3d cluster — set it up once in Lesson 02 and keep it for the series.
+The full series takes approximately **3 to 3.5 hours**. Each lesson is short and focused (~10-20 min). Lessons 02-10 require a running k3d cluster — set it up once in Lesson 02 and keep it for the series.
 
 ### Quick Start
 
@@ -117,7 +119,6 @@ npx serve 01-intro-resource-problem
 
 - [Goldilocks Cheatsheet](goldilocks-cheatsheet/) — quick reference card
 - **Online interactive course**: [devoriales.com — Goldilocks Tutorial](https://devoriales.com/quiz/21/goldilocks-tutorial) — lessons with quiz questions on devoriales.com
-- **Docsify version**: [github.com/devoriales/cheatsheets](https://github.com/devoriales/cheatsheets) — this tutorial published as a browsable web site
 - [Goldilocks Documentation](https://goldilocks.docs.fairwinds.com/)
 - [Goldilocks GitHub](https://github.com/FairwindsOps/goldilocks)
 - [Vertical Pod Autoscaler](https://github.com/kubernetes/autoscaler/tree/master/vertical-pod-autoscaler)

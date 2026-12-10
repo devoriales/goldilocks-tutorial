@@ -1,6 +1,6 @@
 # Lesson 09: Production Considerations
 
-> **Duration**: ~15 minutes | **Level**: Intermediate | [← Lesson 08](../08-advanced-configuration/) | [Cheatsheet →](../goldilocks-cheatsheet/)
+> **Duration**: ~15 minutes | **Level**: Intermediate | [← Lesson 08](../08-advanced-configuration/) | [Next →](../10-measuring-impact/)
 
 ## Overview
 

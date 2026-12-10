@@ -1,6 +1,6 @@
 # Goldilocks Cheatsheet
 
-> Quick reference for every command and pattern in this tutorial. | [← Lesson 09](../09-production-considerations/)
+> Quick reference for every command and pattern in this tutorial. | [← Lesson 10](../10-measuring-impact/)
 
 ---
 

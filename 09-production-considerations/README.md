@@ -101,12 +101,12 @@ kubectl get vpa -n metrics-app -o json | \
     | "\($vpa | sub("^goldilocks-"; ""))/\(.containerName): cpu=\(.target.cpu) memory=\(.target.memory)"'
 ```
 
-Example output (your numbers differ; only the `15m` / `100Mi` floor of idle containers is the same everywhere):
+Example output (your numbers will differ; only the `15m` / `100Mi` floor is the same everywhere: the frontend's CPU and every container's memory):
 
 ```
-api/httpbin: cpu=23m memory=100Mi
+api/httpbin: cpu=78m memory=100Mi
 frontend/nginx: cpu=15m memory=100Mi
-load-generator/load-generator: cpu=15m memory=100Mi
+load-generator/load-generator: cpu=63m memory=100Mi
 worker/worker: cpu=126m memory=100Mi
 ```
 

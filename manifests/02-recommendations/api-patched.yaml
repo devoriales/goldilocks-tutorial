@@ -9,8 +9,9 @@
 # 95th percentile after a day), and lowerBound keeps rising during the first
 # hour. Use the target, and revisit the limit after a few days of history.
 #
-# The values below are the ones the lab's api settled on (see the README);
-# read yours first and use them:
+# The values below are what the api's VPA target settled on in the lab
+# (78m CPU / 100Mi memory; 100Mi is the recommender's floor). Yours may
+# differ: read your own target first and use it:
 #   kubectl -n metrics-app get vpa goldilocks-api \
 #     -o jsonpath='{.status.recommendation.containerRecommendations[0].target}'
 apiVersion: apps/v1
@@ -42,8 +43,8 @@ spec:
           # QoS class stays Burstable; the scheduler now reserves what the
           # api really uses.
           requests:
-            cpu: 50m
+            cpu: 78m
             memory: 100Mi
           limits:
-            cpu: 100m
+            cpu: 156m
             memory: 200Mi

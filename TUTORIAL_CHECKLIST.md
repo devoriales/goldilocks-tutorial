@@ -189,7 +189,7 @@ A: Yes. Lessons 03-10 build on the stack and the sample app from the lessons bef
 A: Yes, with Kubernetes 1.36 to 1.38 (the versions VPA 1.8 supports), kubectl, Helm 4, curl and jq. The same scripts install the stack: `bash scripts/install-stack.sh`. The dashboard opens with `kubectl -n goldilocks port-forward svc/goldilocks-dashboard 8080:80`.
 
 **Q: Why does the dashboard show no recommendations at first?**
-A: The recommender runs every minute and metrics-server collects usage every 15 seconds, so the first recommendation arrives about a minute after the namespace is labelled. Wait for it with `kubectl wait --for=condition=RecommendationProvided vpa --all -n metrics-app --timeout=180s`.
+A: The recommender runs every minute and metrics-server collects usage every 15 seconds, so the first recommendation usually arrives within a minute of the namespace label, and can take up to about 90 s. Wait for it with `kubectl wait --for=condition=RecommendationProvided vpa --all -n metrics-app --timeout=180s`.
 
 **Q: What is the difference between Guaranteed and Burstable recommendations?**
 A: See Lesson 06. Short answer: Guaranteed sets requests == limits (stable, predictable, reserves more), Burstable sets requests < limits (reserves less, lets the container use more up to its limit, which is where CPU throttling starts).

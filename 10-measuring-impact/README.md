@@ -25,22 +25,22 @@ Goldilocks tells you *what* to change. This lesson focuses on quantifying *how m
 
 ## Understanding VPA Recommendation Fields
 
-Within about a minute of the namespace label, the Recommender populates the VPA's `status.recommendation` section, and it updates it every minute after that. Read it directly:
+Usually within a minute of the namespace label (up to about 90 s), the Recommender populates the VPA's `status.recommendation` section, and it updates it every minute after that. Read it directly:
 
 ```bash
 kubectl get vpa goldilocks-api -n metrics-app -o json | \
   jq '.status.recommendation.containerRecommendations[]'
 ```
 
-Example output, from a lab about ten minutes after the label (your numbers differ):
+Example output, from a lab a few minutes after the label (your numbers will differ):
 
 ```json
 {
   "containerName": "httpbin",
-  "lowerBound":    { "cpu": "15m",   "memory": "100Mi" },
-  "target":        { "cpu": "23m",   "memory": "100Mi" },
-  "uncappedTarget":{ "cpu": "23m",   "memory": "100Mi" },
-  "upperBound":    { "cpu": "3946m", "memory": "1823908019" }
+  "lowerBound":    { "cpu": "37m",    "memory": "100Mi" },
+  "target":        { "cpu": "78m",    "memory": "100Mi" },
+  "uncappedTarget":{ "cpu": "78m",    "memory": "100Mi" },
+  "upperBound":    { "cpu": "23104m", "memory": "1823908019" }
 }
 ```
 
@@ -51,7 +51,7 @@ What each field means:
 | `target` | P90 of observed usage plus a 15% safety margin (for memory: P90 of the daily peaks), then kept within `minAllowed`/`maxAllowed`. Use this for requests | 24 to 48h of representative load |
 | `lowerBound` | P50 of usage plus 15%, scaled down while the history is short (it rises during the first hour). It is not a floor: the floors are `minAllowed` and the recommender's per-Pod minimum (15m / 100Mi in this tutorial) | 24h |
 | `upperBound` | P95 of usage plus 15%, multiplied by `1 + 1/days of history`: effectively unbounded at first, x3 at 12 hours, x2 at a day, x1.14 at a week. The dashboard's Burstable column uses it as the limit | **about a week** |
-| `uncappedTarget` | The target before `minAllowed`/`maxAllowed` are applied. The same as `target` when no `resourcePolicy` min/max is applied; it differs when a floor or ceiling is enforced (with Lesson 08's 25m / 128Mi policy, `target` reads 25m / 128Mi while `uncappedTarget` keeps 15m / 100Mi) | Same as `target` |
+| `uncappedTarget` | The target before `minAllowed`/`maxAllowed` are applied. The same as `target` when no `resourcePolicy` min/max is applied; it differs when a floor or ceiling is enforced (with Lesson 08's 25m / 128Mi policy, the frontend's `target` reads 25m / 128Mi while its `uncappedTarget` keeps 15m / 100Mi) | Same as `target` |
 
 Memory comes back in several notations: `100Mi`, plain bytes (`1823908019`) or `k` units (`131072k`). They are all quantities Kubernetes accepts.
 

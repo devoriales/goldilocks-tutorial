@@ -108,7 +108,7 @@ kubectl get namespace <ns> --show-labels
 # VPAs appear within seconds: goldilocks-<workload>, one per workload with running Pods
 kubectl get vpa -n <ns>
 
-# First recommendations arrive in about a minute (up to about 90 s)
+# First recommendations: usually within a minute, up to about 90 s
 kubectl wait --for=condition=RecommendationProvided vpa --all -n <ns> --timeout=180s
 
 # Deactivate (Goldilocks deletes the VPAs it made)
@@ -378,7 +378,7 @@ kubectl get pod <pod> -n <ns> -o jsonpath='{.status.qosClass}'
 | metrics API not Available, `kubectl top` fails | metrics-server without `--kubelet-insecure-tls` on a cluster with self-signed kubelet certificates | Apply `components.yaml` with the flag added (see Install) |
 | `kubectl top nodes` fails right after install | API registration takes ~30s | Wait and retry |
 | No VPAs appear after labeling | No running Pods in the namespace (a workload scaled to 0 gets none), its kind is in `ignore-controller-kind`, or the controller is not running | `kubectl get pods -n <ns>`, `kubectl get pods -n goldilocks` |
-| `PROVIDED: False` | First recommendation takes about a minute; longer means the recommender gets no metrics | Wait with `kubectl wait` (above); check `kubectl top pods -n <ns>` |
+| `PROVIDED: False` | First recommendation usually comes within a minute, up to about 90 s; longer means the recommender gets no metrics | Wait with `kubectl wait` (above); check `kubectl top pods -n <ns>` |
 | Every target is 15m / 100Mi | Idle containers sit at the recommender's floor | Expected; only busy containers rise above it |
 | `minAllowed` disappears from a Goldilocks VPA | The controller rewrites the VPA spec on every reconcile | Use the `vpa-resource-policy` annotation |
 | `exclude-containers` has no effect | Set as a label | Set it as an annotation on the workload |

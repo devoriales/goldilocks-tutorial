@@ -4,7 +4,7 @@
 
 ## Overview
 
-Goldilocks is opt-in per namespace. You add a single label to the `metrics-app` namespace, watch Goldilocks create VPA objects within seconds, and read the first recommendations from the command line about a minute later.
+Goldilocks is opt-in per namespace. You add a single label to the `metrics-app` namespace, watch Goldilocks create VPA objects within seconds, and read the first recommendations from the command line, usually within a minute.
 
 **Prerequisites:** Completed Lesson 04 (metrics-server, the VPA and Goldilocks installed and running).
 
@@ -118,20 +118,20 @@ goldilocks-worker           Off                           2s
 
 Press `Ctrl+C` to exit the watch.
 
-The first recommendations arrive about a minute after the label: about 40 seconds in the lab, up to about 90 seconds, because the recommender runs once a minute and metrics-server scrapes every 15 seconds. Wait for them instead of guessing:
+The first recommendations usually arrive within a minute of the label, and can take up to about 90 s, because the recommender runs once a minute and metrics-server scrapes every 15 seconds. Wait for them instead of guessing:
 
 ```bash
 kubectl wait --for=condition=RecommendationProvided vpa --all -n metrics-app --timeout=180s
 kubectl get vpa -n metrics-app
 ```
 
-Example output (the api and worker numbers on your cluster will differ):
+Example output (your numbers will differ for the api, load-generator and worker; the frontend's CPU and every `MEM` value are the floor):
 
 ```
 NAME                        MODE   CPU    MEM     PROVIDED   AGE
-goldilocks-api              Off    50m    100Mi   True       58s
+goldilocks-api              Off    78m    100Mi   True       58s
 goldilocks-frontend         Off    15m    100Mi   True       58s
-goldilocks-load-generator   Off    15m    100Mi   True       58s
+goldilocks-load-generator   Off    63m    100Mi   True       58s
 goldilocks-worker           Off    126m   100Mi   True       58s
 ```
 
@@ -191,7 +191,7 @@ Recommendation:
   Container Recommendations:
     Container Name:  worker
     Lower Bound:
-      Cpu:     98m
+      Cpu:     55m
       Memory:  100Mi
     Target:
       Cpu:     126m
@@ -200,11 +200,11 @@ Recommendation:
       Cpu:     126m
       Memory:  100Mi
     Upper Bound:
-      Cpu:     13862m
-      Memory:  978036964
+      Cpu:     63891m
+      Memory:  15297653846
 ```
 
-Here the CPU numbers are measurements. The target is a high percentile of the worker's observed usage (the 90th) plus a 15% safety margin. The lower bound starts below the target and **rises** during the first hour, as the recommender trusts its short history more. The memory target is the 100Mi floor again: the worker uses less.
+Here the CPU numbers are measurements. The target is a high percentile of the worker's observed usage (the 90th) plus a 15% safety margin. The lower bound starts well below the target and **rises** during the first hour, as the recommender trusts its short history more (in the lab it went from 55m to 75m over the next few minutes), while the upper bound falls. The memory target is the 100Mi floor again: the worker uses less.
 
 The worker's manifest requests `50m CPU` and allows up to `1000m`. It is **not** throttled: throttling comes from the CPU limit, and 1000m is far above the roughly 100m it uses. The problem is the request. The scheduler places Pods by their requests, so it reserves 50m for a Pod that needs about 100m and can pack the node tighter than it can serve. And when the node is busy, CPU is shared in proportion to requests, so the worker gets less than it needs and slows down. This is the sort of gap Goldilocks is designed to surface.
 

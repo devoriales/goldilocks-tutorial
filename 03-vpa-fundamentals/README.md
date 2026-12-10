@@ -136,7 +136,7 @@ Two consequences:
 
 ## Read the Raw Recommendation
 
-The recommender runs every minute and metrics-server collects usage every 15 seconds, so the first recommendation arrives after about a minute. Wait for it:
+The recommender runs every minute and metrics-server collects usage every 15 seconds, so the first recommendation usually arrives within a minute, and can take up to about 90 s. Wait for it:
 
 ```bash
 kubectl wait --for=condition=RecommendationProvided vpa --all -n metrics-app --timeout=180s
@@ -148,24 +148,24 @@ Then inspect the VPA object:
 kubectl describe vpa api-vpa-manual -n metrics-app
 ```
 
-Look for the `Recommendation` section. Example output (your values differ, except where the floor or `minAllowed` sets them):
+Look for the `Recommendation` section. Example output from the lab a few minutes after the VPA was created (your numbers will differ, except where the floor or `minAllowed` sets them):
 
 ```
 Recommendation:
   Container Recommendations:
     Container Name:  httpbin
     Lower Bound:
-      Cpu:     25m
+      Cpu:     37m
       Memory:  128Mi
     Target:
-      Cpu:     35m
+      Cpu:     78m
       Memory:  128Mi
     Uncapped Target:
-      Cpu:     35m
+      Cpu:     78m
       Memory:  100Mi
     Upper Bound:
-      Cpu:     13588m
-      Memory:  13Gi
+      Cpu:     23104m
+      Memory:  2223415703
 ```
 
 In this example the api's memory use is below the floor, so the recommender's own result is `100Mi` (the `Uncapped Target`), and `minAllowed` lifts the target to `128Mi`.

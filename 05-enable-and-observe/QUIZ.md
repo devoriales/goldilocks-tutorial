@@ -24,7 +24,7 @@
 
 - A. Delete and recreate the VPA objects: they failed to initialize
 - B. Restart the VPA recommender pod
-- C. Wait. The first recommendation needs a recommender run with metrics for the Pods, which takes about a minute (the recommender runs every minute, metrics-server scrapes every 15 seconds). `kubectl wait --for=condition=RecommendationProvided vpa --all -n <namespace>` waits for it
+- C. Wait. The first recommendation needs a recommender run with metrics for the Pods, which usually takes under a minute and can take up to about 90 s (the recommender runs every minute, metrics-server scrapes every 15 seconds). `kubectl wait --for=condition=RecommendationProvided vpa --all -n <namespace>` waits for it
 - D. Increase the metrics-server scrape interval
 
 ## Question 4
@@ -44,5 +44,5 @@
 |----------|---------------|-------------|
 | 1 | **B** | The exact label is `goldilocks.fairwinds.com/enabled=true`. The controller reads the value as a boolean: `true` turns the namespace on, `false` explicitly opts it out. Labels with any other key are ignored. |
 | 2 | **B** | Goldilocks lists the Pods running in a labeled namespace and creates a VPA for each Pod's top-level workload. With no running Pods there is nothing to find, so no VPA appears until a workload runs again. A is wrong: StatefulSets get VPAs too. C is wrong: VPAs appear within a second or two of the label. D is wrong: the label goes on the namespace only. |
-| 3 | **C** | A VPA with no recommendation yet is normal right after labeling. The recommender needs usage samples from metrics-server and runs once a minute, so the first recommendation arrives about a minute after the label (about 40 seconds in the lab, up to about 90). Recreating the VPAs (A) or restarting the recommender (B) only starts the wait again, and a longer scrape interval (D) makes it slower. |
+| 3 | **C** | A VPA with no recommendation yet is normal right after labeling. The recommender needs usage samples from metrics-server and runs once a minute, so the first recommendation usually arrives within a minute of the label, and can take up to about 90 s. Recreating the VPAs (A) or restarting the recommender (B) only starts the wait again, and a longer scrape interval (D) makes it slower. |
 | 4 | **B** | Goldilocks creates a VPA for every top-level workload of the Pods in a labeled namespace, StatefulSets included, named `goldilocks-<workload>` and in `Off` mode unless you ask for another mode. A is wrong, and a hand-made VPA next to Goldilocks's would give the Pods two VPAs, which has undefined behavior. C is wrong: the VPA targets the workload, not each Pod. D is wrong: `Off` works for any workload. |

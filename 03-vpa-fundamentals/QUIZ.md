@@ -11,7 +11,7 @@
 
 ## Question 2
 
-**A few minutes after you create a VPA, its CPU `target` is `35m` and its `upperBound` is `13588m`. Which value is the better basis for the container's CPU request?**
+**A few minutes after you create a VPA, its CPU `target` is `78m` and its `upperBound` is `23104m`. Which value is the better basis for the container's CPU request?**
 
 - A. `upperBound`: it represents the worst-case usage
 - B. `target`: it is the 90th percentile of usage plus a margin, while `upperBound` is multiplied by `1 + 1/days of history` and is huge while the history is short

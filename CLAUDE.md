@@ -80,7 +80,7 @@ The worker has no Service: Goldilocks finds workloads from their pods, so a Serv
 
 - Never use the old `quay.io/fairwinds/goldilocks` registry path; always use `us-docker.pkg.dev/fairwinds-ops/oss/goldilocks`
 - Throttling comes from CPU limits, never from requests; an OOM kill comes from the memory limit, never from the request. None of the sample app's containers is throttled at its limit
-- Never quote fixed recommendation numbers as what the reader will see, except the floor (15m / 100Mi). The first recommendation arrives about a minute after the namespace is labelled
+- Never quote fixed recommendation numbers as what the reader will see, except the floor (15m / 100Mi). The first recommendation usually arrives within a minute of labelling the namespace (18 s and 45 s in the lab), up to about 90 s
 - Early recommendations need caveats: `upperBound` is multiplied by `1 + 1/days of history` (×3 at 12 h, ×2 at 24 h, ×1.14 after a week); memory keeps one peak per 24 h over 8 days. Never quote "8 days to converge" without the multipliers
 - VPA update modes (1.8.1): `Off`, `Initial`, `Recreate` (default when unset), `InPlaceOrRecreate`, `InPlace` (alpha, needs a feature gate), `Auto` (deprecated, means `Recreate`). Do not teach `Auto` as current, and never suggest an evicting mode for production without explaining the pod disruption risk
 - Verify all `kubectl` command output examples match what the learner will actually see

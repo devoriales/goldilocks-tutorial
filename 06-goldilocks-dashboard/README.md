@@ -73,7 +73,7 @@ The table format is: **[current setting]** → [icon] → **[recommended value]*
 
 Since v4.16.0 the dashboard also marks a container whose requests and limits already equal the target.
 
-The numbers below are examples from the lab. The frontend's are the same everywhere (they are the recommender's floor); the api's and the worker's depend on the load your cluster saw.
+The numbers below are examples from the lab; your numbers will differ. The frontend's are the same everywhere (they are the recommender's floor); the api's and the worker's depend on the load your cluster saw.
 
 ### frontend: Over-Provisioned
 
@@ -101,8 +101,8 @@ resources:
 
 ```
 Guaranteed QoS:
-  CPU Request:    10m   <  50m
-  CPU Limit:      200m  >  50m
+  CPU Request:    10m   <  78m
+  CPU Limit:      200m  >  78m
   Memory Request: 32Mi  <  100Mi
   Memory Limit:   128Mi >  100Mi
 ```
@@ -112,10 +112,10 @@ The api requests `10m` CPU but uses more under the load generator's traffic. It 
 ```yaml
 resources:
   requests:
-    cpu: 50m
+    cpu: 78m
     memory: 100Mi
   limits:
-    cpu: 50m
+    cpu: 78m
     memory: 100Mi
 ```
 
@@ -154,10 +154,10 @@ Requests equal limits, for CPU and memory, in every container. Kubernetes reserv
 ```yaml
 resources:
   requests:
-    cpu: 50m       # = VPA target
+    cpu: 78m       # = VPA target
     memory: 100Mi  # = VPA target
   limits:
-    cpu: 50m       # = requests
+    cpu: 78m       # = requests
     memory: 100Mi  # = requests
 ```
 
@@ -170,10 +170,10 @@ Requests are set to the VPA's `lowerBound` and limits to its `upperBound`. The P
 ```yaml
 resources:
   requests:
-    cpu: 25m         # = VPA lowerBound
+    cpu: 37m         # = VPA lowerBound
     memory: 100Mi    # = VPA lowerBound
   limits:
-    cpu: 2334m       # = VPA upperBound (padded for short history, see below)
+    cpu: 23104m      # = VPA upperBound (padded for short history, see below)
     memory: 1557Mi
 ```
 

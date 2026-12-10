@@ -150,19 +150,19 @@ Example output (your numbers will differ, and `upperBound` falls the longer the 
 {
   "containerName": "httpbin",
   "lowerBound": {
-    "cpu": "25m",
+    "cpu": "37m",
     "memory": "100Mi"
   },
   "target": {
-    "cpu": "50m",
+    "cpu": "78m",
     "memory": "100Mi"
   },
   "uncappedTarget": {
-    "cpu": "50m",
+    "cpu": "78m",
     "memory": "100Mi"
   },
   "upperBound": {
-    "cpu": "2334m",
+    "cpu": "23104m",
     "memory": "1557Mi"
   }
 }
@@ -172,10 +172,10 @@ With that target, the values compare like this:
 
 | | Current | Guaranteed (target) | Dashboard Burstable (lowerBound / upperBound) | This tutorial's Burstable (target / 2 x target) |
 |-|---------|---------------|---------------------------|------------------|
-| CPU request / limit | 10m / 200m | 50m / 50m | 25m / 2334m | 50m / 100m |
+| CPU request / limit | 10m / 200m | 78m / 78m | 37m / 23104m | 78m / 156m |
 | Memory request / limit | 32Mi / 128Mi | 100Mi / 100Mi | 100Mi / 1557Mi | 100Mi / 200Mi |
 
-> ⚠️ **Do not use the raw `upperBound` for limits early on.** A limit of more than two cores for a container that uses a few dozen millicores protects nothing. The `upperBound` is multiplied by `1 + 1/days of history` (x2 after a day, x1.14 after a week), so it stays far above real use for days.
+> ⚠️ **Do not use the raw `upperBound` for limits early on.** A limit of more than 20 cores for a container that uses about 50 millicores protects nothing. The `upperBound` is multiplied by `1 + 1/days of history` (x2 after a day, x1.14 after a week), so it stays far above real use for days.
 
 ### Apply the Burstable configuration
 
@@ -183,9 +183,9 @@ Put your own target and twice your target into the patch. With the example value
 
 ```bash
 kubectl patch deployment api -n metrics-app --type='json' -p='[
-  {"op":"replace","path":"/spec/template/spec/containers/0/resources/requests/cpu","value":"50m"},
+  {"op":"replace","path":"/spec/template/spec/containers/0/resources/requests/cpu","value":"78m"},
   {"op":"replace","path":"/spec/template/spec/containers/0/resources/requests/memory","value":"100Mi"},
-  {"op":"replace","path":"/spec/template/spec/containers/0/resources/limits/cpu","value":"100m"},
+  {"op":"replace","path":"/spec/template/spec/containers/0/resources/limits/cpu","value":"156m"},
   {"op":"replace","path":"/spec/template/spec/containers/0/resources/limits/memory","value":"200Mi"}
 ]'
 ```
@@ -233,10 +233,10 @@ The api file carries the values the lab's api settled on, with this tutorial's B
 ```yaml
         resources:
           requests:
-            cpu: 50m
+            cpu: 78m
             memory: 100Mi
           limits:
-            cpu: 100m
+            cpu: 156m
             memory: 200Mi
 ```
 

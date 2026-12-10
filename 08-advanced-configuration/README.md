@@ -132,6 +132,8 @@ helm upgrade goldilocks ./goldilocks-11.3.2.tgz \
 
 Every `helm upgrade` in this lesson names that file. A chart name from a repository (`fairwinds-stable/goldilocks` without `--version`) would move you to whatever chart is newest there.
 
+> **In the course's lab:** the lab installs the dashboard Service as a NodePort so the lab's port button reaches it. Add `--set dashboard.service.type=NodePort` to every `helm upgrade` there. An upgrade with only the values files turns the Service back into a ClusterIP, and the port button stops reaching the dashboard.
+
 > ⚠️ **Tip:** Keep exclusions in `values.yaml`, not inline `--set-string` flags. Inline `--set-string` **overrides** what's in the values file for that key, so if you add `--set-string 'controller.flags.exclude-namespaces=kube-system'` alongside `--values values.yaml`, you get only `kube-system` excluded regardless of what the file says. Inline values also split on commas: a list needs `\,` between its items.
 
 Verify the flags are active:
@@ -155,7 +157,7 @@ Command:
 
 ## Excluding Specific Controller Kinds
 
-By default, Goldilocks creates VPAs for **all top-level workload controllers** of the Pods in a namespace: Deployment, StatefulSet, DaemonSet, CronJob, a Job or ReplicaSet that has no owner, and others. It finds them from running Pods, so a workload scaled to 0 gets no VPA. If you run `kubectl get vpa -n metrics-app`, you'll see one VPA per controller regardless of kind.
+By default, Goldilocks creates VPAs for **all top-level workload controllers** of the Pods in a namespace: Deployment, StatefulSet, DaemonSet, CronJob, a Job or ReplicaSet that has no owner, and others. It lists the workloads themselves, so a workload scaled to 0 still gets a VPA, which reports `NoPodsMatched` and no recommendation until a Pod runs. If you run `kubectl get vpa -n metrics-app`, you'll see one VPA per controller regardless of kind.
 
 The `--ignore-controller-kind` flag **narrows** that scope; it does not expand it:
 
@@ -231,7 +233,7 @@ kubectl patch vpa goldilocks-api -n metrics-app --type='merge' -p='{
 }'
 ```
 
-This does not work durably. Goldilocks owns the VPA spec and rewrites the whole spec on every reconcile, and a reconcile runs on every pod or namespace event in the namespace. Your `resourcePolicy` disappears silently, often within seconds (6 seconds in our test on the lab cluster). On a namespace where nothing changes for a while, the patch survives until the next event, which is why it can look like it worked.
+This does not work durably. Goldilocks owns the VPA spec and rewrites the whole spec on every reconcile, and a reconcile runs on every pod or namespace event in the namespace. Your `resourcePolicy` disappears silently on the next reconcile: after 6 seconds in one lab run and 52 seconds in another. On a namespace where nothing changes for a while, the patch survives until the next event, which is why it can look like it worked.
 
 ### The right way: namespace annotation
 
@@ -286,7 +288,7 @@ kubectl annotate deployment frontend -n metrics-app \
   goldilocks.fairwinds.com/vpa-update-mode=InPlaceOrRecreate
 ```
 
-Goldilocks reads the annotation and sets that deployment's VPA to `updateMode: InPlaceOrRecreate` within seconds. Remove the annotation to revert to the namespace default:
+Goldilocks reads the annotation and sets that deployment's VPA to `updateMode: InPlaceOrRecreate` on the next reconcile. Annotating a Deployment is neither a Pod nor a namespace event, so that can take a while: in the lab the VPA was still `Off` 60 seconds later. Check the VPA before you rely on the new mode. Remove the annotation to revert to the namespace default, which also lands on the next reconcile:
 
 ```bash
 kubectl annotate deployment frontend -n metrics-app goldilocks.fairwinds.com/vpa-update-mode-

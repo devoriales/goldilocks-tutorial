@@ -31,7 +31,7 @@ goldilocks.fairwinds.com/enabled=true
 ```
 
 When the Goldilocks controller detects this label on a namespace, it:
-1. Looks at the Pods running in the namespace and finds each one's top-level workload: a Deployment, StatefulSet, DaemonSet or CronJob, or a Job or ReplicaSet with no owner
+1. Lists the namespace's top-level workloads, whether or not they have running Pods: every Deployment, StatefulSet, DaemonSet and CronJob, and every Job or ReplicaSet with no owner
 2. Creates a `VerticalPodAutoscaler` object for each workload
 3. Names each VPA: `goldilocks-<workload-name>`
 4. Sets the VPA's update mode to `Off` by default. A namespace or workload can ask for another mode (Lesson 08); this lesson keeps the default.
@@ -242,11 +242,11 @@ The `creator: Fairwinds` and `source: goldilocks` labels let you distinguish Gol
 
 ## What Gets a VPA and What Doesn't
 
-The Goldilocks controller creates a VPA for **every top-level workload** whose Pods run in a labeled namespace: Deployments, StatefulSets, DaemonSets, CronJobs, and Jobs or ReplicaSets with no owner. A Deployment's Pods belong to a ReplicaSet owned by the Deployment, so the VPA targets the Deployment, not the ReplicaSet.
+The Goldilocks controller creates a VPA for **every top-level workload** in a labeled namespace: Deployments, StatefulSets, DaemonSets, CronJobs, and Jobs or ReplicaSets with no owner. A Deployment's Pods belong to a ReplicaSet owned by the Deployment, so the VPA targets the Deployment, not the ReplicaSet.
 
 Two things to know:
 
-- **It works from running Pods.** A workload scaled to 0 has no Pods, so it gets no VPA until it runs again. Whether a workload has a Service does not matter.
+- **Running Pods are not required.** The controller lists the workloads themselves, so a workload scaled to 0 still gets a VPA. That VPA reports `NoPodsMatched` and has no recommendation until a Pod runs. A workload created at 0 replicas after the label gets its VPA on the next reconcile, which follows a Pod or namespace change. Whether a workload has a Service does not matter.
 - **Skipping works by workload type.** The controller flag `--ignore-controller-kind` skips whole types (for example `Job,CronJob`; Lesson 08). There is no label that opts out a single workload.
 
 Do not add your own VPA for a workload in a labeled namespace: Goldilocks already made one, and two VPAs that match the same Pods have undefined behavior.

@@ -71,6 +71,8 @@ The table format is: **[current setting]** → [icon] → **[recommended value]*
 - `>` icon (warning): current value is **higher** than recommended (over-provisioned)
 - `!` icon (error): the value is not set
 
+The Burstable table compares against a range instead of one number: the request against the lower bound, the limit against the upper bound. There `<` means below the lower bound, `>` above the upper bound, and `=` a request equal to the lower bound or a limit equal to the upper bound. A value between the two bounds that equals neither also gets `!`, so in the Burstable table `!` means "not set" or "between the bounds". Only the Guaranteed table uses `!` for "not set" alone.
+
 Since v4.16.0 the dashboard also marks a container whose requests and limits already equal the target.
 
 The numbers below are examples from the lab; your numbers will differ. The frontend's are the same everywhere (they are the recommender's floor); the api's and the worker's depend on the load your cluster saw.

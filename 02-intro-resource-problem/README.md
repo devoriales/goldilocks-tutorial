@@ -75,7 +75,7 @@ kubectl describe pod <pod-name> | grep -A 5 "Last State"
 #   Exit Code: 137
 ```
 
-The memory **request** plays no part in this. Picture the api with a memory limit of `32Mi` and a service that needs more than that under load: each time it crosses `32Mi` the kernel kills it, users see errors, and engineers get paged at 3am. In the sample app the api's limit is `128Mi`, so this does not happen; its `32Mi` request is too low for a different reason. The scheduler counts the api as smaller than it is and may place more pods on the node than its memory can hold.
+The memory **request** plays no part in this. Picture the api with a memory limit of `32Mi` and a service that needs more than that under load: each time it crosses `32Mi` the kernel kills it, users see errors, and engineers get paged at 3am. In the sample app the api's limit is `128Mi` and it uses far less than that, so this does not happen. Its problem is CPU: it requests `10m` and uses several times that under the load generator's steady traffic, so the scheduler counts it as smaller than it is and may place more pods on the node than its CPU can serve.
 
 > ⚠️ **Common mistake**: Setting memory limits too low "to save resources." The pod will run fine until load increases, then start OOMKilling. This is especially painful in production.
 

@@ -28,7 +28,7 @@ This tutorial series walks you through a complete Goldilocks setup on a Kubernet
 
 ## The Scenario
 
-> *Your team runs the **metrics platform** on Kubernetes. The frontend reserves 500m CPU and 512Mi memory it never uses. The API requests 10m CPU and 32Mi memory, less than it uses, so the scheduler packs nodes as if it were nearly free and it loses out whenever the CPU is busy. And nobody knows what the worker needs. Leadership wants costs down and stability up. Enter Goldilocks.*
+> *Your team runs the **metrics platform** on Kubernetes. The frontend reserves 500m CPU and 512Mi memory it never uses. The API requests 10m CPU, a fraction of what it uses, so the scheduler packs nodes as if it were nearly free and it loses out whenever the CPU is busy. And nobody knows what the worker needs. Leadership wants costs down and stability up. Enter Goldilocks.*
 
 Throughout these lessons you will:
 
@@ -40,7 +40,7 @@ Throughout these lessons you will:
 6. **Read** the Goldilocks dashboard and understand Guaranteed vs Burstable recommendations
 7. **Apply** recommendations and verify QoS class changes
 8. **Configure** advanced options: container exclusions, VPA bounds, update modes, on-by-default mode
-9. **Plan** for production: how long recommendations take to settle, CI/CD integration, and multi-namespace strategy
+9. **Plan** for production: how long recommendations take to settle, CI/CD integration, and workloads that need care
 10. **Measure** impact: read VPA recommendation fields accurately, compare to live usage, and estimate cost savings
 
 ---
@@ -52,12 +52,12 @@ Throughout these lessons you will:
 | 01 | [Your Lab Environment](01-local-k8s-setup/) | ~10 min | The lab cluster, metrics-server, VPA components, pinned versions |
 | 02 | [The Resource Requests Problem](02-intro-resource-problem/) | ~10 min | OOMKills, CPU throttling, QoS classes, cost implications |
 | 03 | [VPA Fundamentals](03-vpa-fundamentals/) | ~15 min | VPA modes, manual VPA objects, reading raw recommendations, the recommender's floor |
-| 04 | [Installing Goldilocks](04-install-goldilocks/) | ~15 min | Helm install from pinned charts, architecture overview |
-| 05 | [Enabling Namespaces and Observing VPAs](05-enable-and-observe/) | ~15 min | Namespace label, automatic VPA creation, controller logs |
+| 04 | [Installing Goldilocks](04-install-goldilocks/) | ~20 min | Helm install from pinned charts, architecture overview |
+| 05 | [Enable and Observe](05-enable-and-observe/) | ~15 min | Namespace label, automatic VPA creation, the recommender's floor |
 | 06 | [The Goldilocks Dashboard](06-goldilocks-dashboard/) | ~20 min | Opening the dashboard, reading columns, Guaranteed vs Burstable |
-| 07 | [Applying Recommendations](07-applying-recommendations/) | ~20 min | kubectl set resources, QoS verification, goldilocks summary |
-| 08 | [Advanced Configuration](08-advanced-configuration/) | ~15 min | Container exclusions, VPA bounds, update modes, on-by-default |
-| 09 | [Production Considerations](09-production-considerations/) | ~15 min | History and upper bounds, CI/CD, multi-namespace |
+| 07 | [Applying Recommendations](07-applying-recommendations/) | ~20 min | Patching resources from the VPA, QoS verification |
+| 08 | [Advanced Configuration](08-advanced-configuration/) | ~20 min | Container exclusions, VPA bounds, update modes, on-by-default |
+| 09 | [Production Considerations](09-production-considerations/) | ~15 min | History and upper bounds, CI/CD, low-replica workloads |
 | 10 | [Measuring Impact](10-measuring-impact/) | ~15 min | VPA recommendation fields, comparing to live usage, cost estimation |
 
 The online course on devoriales.com adds three graded browser labs: after Lesson 04 (install the stack), after Lesson 06 (enable a namespace and read the recommendations) and after Lesson 08 (apply recommendations and configure Goldilocks).

@@ -8,7 +8,7 @@ Goldilocks does not measure anything itself. It creates VPA objects and shows wh
 
 Every file comes from a pinned GitHub release, and you check its sha256 before you use it. A file whose checksum does not match is not the file this tutorial was tested with, and you do not install it.
 
-**Prerequisites:** Completed Lesson 01 (Your lab environment) and Lesson 03 (what the VPA's recommender, updater and admission controller do). The lab has `kubectl`, Helm 4, `curl`, `jq` and `sha256sum`. To follow along on your own cluster, use Kubernetes 1.36 to 1.38 (the range VPA 1.8 supports) with the same commands.
+**Prerequisites:** Completed Lesson 01 (Your lab environment) and Lesson 03 (VPA objects, modes and recommendations); lesson 01 describes the VPA's recommender, updater and admission controller. The lab has `kubectl`, Helm 4, `curl`, `jq` and `sha256sum`. To follow along on your own cluster, use Kubernetes 1.36 to 1.38 (the range VPA 1.8 supports) with the same commands.
 
 > **Companion repo**: [github.com/devoriales/goldilocks-tutorial](https://github.com/devoriales/goldilocks-tutorial)
 > The lab has this repo's files. Run every command below from the repo root: the Helm values files are `manifests/00-vpa/values.yaml` and `manifests/01-goldilocks/values.yaml`.
@@ -106,7 +106,7 @@ Example output (your numbers will differ):
 
 ```
 NAME                CPU(cores)   CPU(%)   MEMORY(bytes)   MEMORY(%)
-lab-control-plane   212m         14%      812Mi           40%
+lab-control-plane   451m         11%      595Mi           7%
 ```
 
 If `kubectl top` answers `metrics not available yet`, wait 15 seconds: metrics-server scrapes every 15 seconds and needs one scrape first.

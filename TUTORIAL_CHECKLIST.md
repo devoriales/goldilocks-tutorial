@@ -6,7 +6,7 @@ Use this checklist to confirm each lesson completed successfully. Every checkbox
 
 ## Prerequisites
 
-Before starting Lesson 03 (the first lesson that uses the cluster):
+Before the hands-on lessons (lesson 01 already runs the first checks):
 
 - [ ] kubectl, Helm 4, curl and jq are available and the cluster answers: `bash scripts/verify-prerequisites.sh`
 - [ ] The current context is the lab cluster: `kubectl config current-context` (shows `lab`; on your own cluster, your context)
@@ -95,10 +95,6 @@ No cluster required for this lesson.
     -o jsonpath='{.items[0].status.qosClass}'
   # Expected: Burstable
   ```
-- [ ] goldilocks summary produces valid JSON:
-  ```bash
-  kubectl exec -n goldilocks deploy/goldilocks-dashboard -- goldilocks summary | python3 -m json.tool > /dev/null && echo "Valid JSON"
-  ```
 
 ---
 
@@ -112,7 +108,15 @@ No cluster required for this lesson.
 ## Lesson 09: Production Considerations
 
 - [ ] Read the lesson content
-- [ ] goldilocks summary JSON output reviewed
+
+---
+
+## Lesson 10: Measuring Impact
+
+- [ ] goldilocks summary produces valid JSON:
+  ```bash
+  kubectl exec -n goldilocks deploy/goldilocks-controller -- /goldilocks summary | jq . > /dev/null && echo "Valid JSON"
+  ```
 
 ---
 

@@ -59,7 +59,7 @@ The VPA has three components, each a Deployment in namespace `vpa`:
 | Component | Role |
 |-----------|------|
 | `vpa-recommender` | Reads usage from the Metrics API, keeps the history, and calculates `lowerBound`, `target` and `upperBound` for every container a VPA object covers |
-| `vpa-updater` | Applies recommendations to running Pods. In `Recreate` mode it evicts a Pod so it is recreated with the new values; in `InPlaceOrRecreate` mode it resizes the running Pod in place when it can and evicts it otherwise. It does nothing for VPAs in `Off` or `Initial` mode |
+| `vpa-updater` | Applies recommendations to running Pods. In `Recreate` mode it evicts a Pod so it is recreated with the new values; in `InPlaceOrRecreate` mode it resizes the running Pod in place when it can and evicts it otherwise; in `InPlace` mode (alpha, off in this tutorial) it only resizes in place. It does nothing for VPAs in `Off` or `Initial` mode |
 | `vpa-admission-controller` | A mutating admission webhook: when a Pod is created, it sets the Pod's requests (and limits, in proportion) from the recommendation, in every mode except `Off` |
 
 Goldilocks creates its VPAs in `Off` mode by default, so with Goldilocks alone only the recommender does any work. The updater and the admission controller matter once you choose another update mode, which Lessons 03 and 08 cover.
@@ -170,7 +170,7 @@ Example output (your values differ):
 
 ```
 NAME                CPU(cores)   CPU(%)   MEMORY(bytes)   MEMORY(%)
-lab-control-plane   390m         10%      1262Mi          16%
+lab-control-plane   451m         11%      595Mi           7%
 ```
 
 If you see `error: Metrics API not available` right after installing metrics-server, wait 30 seconds and try again: the API is served only once the metrics-server Pod is ready and has collected its first samples. `kubectl get apiservice v1beta1.metrics.k8s.io` shows `True` in its `AVAILABLE` column when it is ready.

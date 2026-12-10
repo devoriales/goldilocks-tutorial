@@ -10,7 +10,7 @@ instead of jumping around.
 | Deployment | Image | Replicas | Requests | Limits | QoS class | What is wrong |
 |---|---|---|---|---|---|---|
 | `frontend` | `nginx:1.30.9-alpine` | 2 | 500m / 512Mi | 500m / 512Mi | Guaranteed | **Over-provisioned**: serving a small page uses a few millicores and a few Mi |
-| `api` | `ghcr.io/mccutchen/go-httpbin:2.26.0` | 2 | 10m / 32Mi | 200m / 128Mi | Burstable | **Under-requested**: steady traffic uses more CPU than 10m, and 32Mi is below the VPA's 100Mi floor |
+| `api` | `ghcr.io/mccutchen/go-httpbin:2.26.0` | 2 | 10m / 32Mi | 200m / 128Mi | Burstable | **Under-requested CPU**: steady traffic uses several times its 10m request (memory use is a few Mi) |
 | `worker` | `python:3.15.3-alpine` | 1 | 50m / 32Mi | 1000m / 128Mi | Burstable | **Mis-sized**: uses about 100m all the time, twice its request, with a limit ten times that |
 | `load-generator` | `busybox:1.38.0` | 1 | 10m / 8Mi | 100m / 32Mi | Burstable | Sends one request to `frontend` and two to `api`, then waits 0.2 s, forever |
 
@@ -39,11 +39,13 @@ uses, so it is not throttled. What the low requests do:
   more Pods than it can really serve;
 - when the node is busy, CPU is shared in proportion to requests, so the api gets a
   small share;
-- a memory request never causes an OOM kill (exceeding the memory **limit** does), but
-  a Pod using far more memory than it requests is among the first the kubelet evicts
-  when the node runs short of memory.
+- its memory is not the problem: it uses a few Mi, well under its 32Mi request and
+  128Mi limit (a memory request never causes an OOM kill; exceeding the memory
+  **limit** does).
 
-Goldilocks will recommend raising both requests.
+Goldilocks will recommend raising the CPU request well above 10m. It will also show
+100Mi for memory, but that is the VPA's floor (see `manifests/00-vpa/values.yaml`), not
+something the api needs.
 
 ### Mis-sized worker
 

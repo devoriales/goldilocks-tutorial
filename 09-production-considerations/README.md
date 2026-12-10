@@ -69,7 +69,7 @@ Some applications (JVM, Python with large imports) use significantly more CPU an
 Databases and caches often have memory usage patterns that grow over time (caches fill up, WAL grows). VPA's recommendation based on today's usage may be insufficient in 6 months.
 
 ### Low-Replica Deployments
-A single-replica deployment loses all traffic when its pod is replaced. Even with the VPA in `Off` mode, applying a recommendation by editing the Deployment rolls out new pods, so time it carefully (off-peak, with a PodDisruptionBudget in place).
+Applying a recommendation by editing the Deployment rolls out new pods. With the default RollingUpdate strategy the new pod starts before the old one stops, so a rollout alone does not drop traffic, provided the new pod can be scheduled and has a readiness probe. Evictions are different: a node drain, or the VPA updater in `Recreate` or `InPlaceOrRecreate` mode, stops a running pod first. A single-replica deployment is down until its replacement is ready. A PodDisruptionBudget limits evictions (the updater respects it), not rollouts; with one replica it can only block them.
 
 ---
 
@@ -136,7 +136,7 @@ Follow this checklist before applying any Goldilocks recommendation to a product
 □ Observation window covered a representative traffic period (including weekly peaks)
 □ Recommendation reviewed against known workload behavior (startup cost, seasonal peaks)
 □ Memory reduction staged: apply in steps (e.g., 512Mi → 300Mi → 150Mi, with monitoring between)
-□ PodDisruptionBudget (PDB) is in place if the deployment has <3 replicas
+□ A PodDisruptionBudget (PDB) is in place if the VPA will run in an evicting mode (Recreate, InPlaceOrRecreate) or nodes are drained; it limits evictions, not rollouts
 □ Change applied outside business hours for latency-sensitive services
 □ Rollback plan ready: kubectl rollout undo deployment/<name> -n <namespace>
 □ Monitoring alert exists for OOMKill (exit code 137) and CrashLoopBackOff

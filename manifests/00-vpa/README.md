@@ -34,7 +34,7 @@ The chart generates the admission controller's webhook certificate itself; no
 | Deployment | Role |
 |---|---|
 | `vpa-recommender` | Reads usage from the Metrics API every minute and writes a recommendation (target, lowerBound, upperBound) into each VPA's status |
-| `vpa-updater` | For VPAs in `Recreate` or `InPlaceOrRecreate` mode, applies the recommendation to running Pods: resizes them in place when it can (`InPlaceOrRecreate`), otherwise evicts them so they are recreated. Does nothing for `Off` and `Initial` |
+| `vpa-updater` | For VPAs in `Recreate`, `InPlaceOrRecreate` or `InPlace` mode, applies the recommendation to running Pods: `Recreate` evicts them so they are recreated, `InPlaceOrRecreate` resizes them in place when it can and evicts otherwise, `InPlace` (alpha, needs a feature gate) only resizes. Does nothing for `Off` and `Initial` |
 | `vpa-admission-controller` | Sets a Pod's requests when it is created, for every mode except `Off` |
 
 Goldilocks creates its VPAs in `Off` mode by default, so with Goldilocks alone only the

@@ -10,8 +10,6 @@ Educational tutorial repository teaching Kubernetes resource right-sizing with *
 
 This repo is a 10-lesson tutorial series: the lab environment, the resource problem, VPA fundamentals, installing Goldilocks, enabling namespaces, reading dashboard recommendations, applying them, advanced configuration, production considerations and measuring impact.
 Sample app: `metrics-app`, four Deployments with intentionally wrong resource settings.
-See `.taskmaster/docs/prd.txt` for the full lesson plan.
-Use Task Master MCP tools to track implementation progress.
 
 ## Architecture
 

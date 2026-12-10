@@ -5,5 +5,5 @@ metadata:
   labels:
     app.kubernetes.io/part-of: metrics-app-tutorial
   # NOTE: The Goldilocks label is NOT set here.
-  # Adding it is the learning exercise in Lesson 05:
-  #   kubectl label ns metrics-app goldilocks.fairwinds.com/enabled=true
+  # Adding it is the exercise in Lesson 05:
+  #   kubectl label namespace metrics-app goldilocks.fairwinds.com/enabled=true

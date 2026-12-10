@@ -1,12 +1,18 @@
-# api deployment AFTER applying Goldilocks Burstable recommendations
-# These values are illustrative — use actual values from your Goldilocks dashboard.
-# Typical VPA recommendation for kennethreitz/httpbin:
-#   CPU lowerBound: ~25m (vs original 10m request)
-#   CPU upperBound: ~150m
-#   Memory lowerBound: ~60Mi (vs original 32Mi request)
-#   Memory upperBound: ~200Mi
+# api AFTER applying a Burstable recommendation (Lesson 07).
 #
-# Using Burstable QoS: request = lowerBound, limit = upperBound
+# Burstable QoS: requests and limits differ. This file follows the tutorial's
+# rule (ours, not a Kubernetes or Goldilocks rule):
+#   request = the VPA's target, limit = twice the target.
+# The dashboard's Burstable column suggests request = lowerBound and
+# limit = upperBound instead. Early on that is a poor limit: upperBound is
+# padded for short history (several cores in the first hours, still twice the
+# 95th percentile after a day), and lowerBound keeps rising during the first
+# hour. Use the target, and revisit the limit after a few days of history.
+#
+# The values below are the ones the lab's api settled on (see the README);
+# read yours first and use them:
+#   kubectl -n metrics-app get vpa goldilocks-api \
+#     -o jsonpath='{.status.recommendation.containerRecommendations[0].target}'
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -27,17 +33,17 @@ spec:
     spec:
       containers:
       - name: httpbin
-        image: kennethreitz/httpbin
+        image: ghcr.io/mccutchen/go-httpbin:2.26.0@sha256:873b4fdb27fe7cc66fa12cb9362574e1b0bf31df7ca8a71b2502988327a0b8a4
         ports:
-        - containerPort: 80
+        - containerPort: 8080
         resources:
-          # AFTER: Goldilocks Burstable recommendation applied
-          # Before: requests=10m/32Mi,   limits=200m/128Mi
-          # After:  requests=25m/60Mi,   limits=150m/200Mi
-          # Result: QoS class unchanged (Burstable), but requests now reflect actual usage
+          # Before: requests 10m / 32Mi, limits 200m / 128Mi
+          # After:  requests = target, limits = 2 x target
+          # QoS class stays Burstable; the scheduler now reserves what the
+          # api really uses.
           requests:
-            cpu: 25m       # Replace with your dashboard's Burstable lowerBound CPU
-            memory: 60Mi   # Replace with your dashboard's Burstable lowerBound memory
+            cpu: 50m
+            memory: 100Mi
           limits:
-            cpu: 150m      # Replace with your dashboard's Burstable upperBound CPU
-            memory: 200Mi  # Replace with your dashboard's Burstable upperBound memory
+            cpu: 100m
+            memory: 200Mi

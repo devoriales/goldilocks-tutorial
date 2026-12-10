@@ -18,28 +18,33 @@ spec:
     spec:
       containers:
       - name: worker
-        image: python:3.11-alpine
+        # Python on Alpine, pinned by tag and digest.
+        image: docker.io/library/python:3.15.3-alpine@sha256:48c53a5a356e3f955049f568808a1497e3d2fed2db1f792b6525218e3bf7d8c7
         command:
         - python3
+        - -u
         - -c
-        # Runs CPU-intensive work in bursts with short pauses.
-        # This creates a variable CPU profile that VPA's lowerBound/upperBound
-        # will capture differently — illustrating the Burstable recommendation pattern.
+        # A background job with a steady CPU profile: 10 ms of work, then
+        # 90 ms of sleep, forever. That is about 100m of CPU, the same every
+        # minute, so the VPA's target settles instead of jumping around.
         - |
           import math, time
           while True:
-              for _ in range(500):
-                  math.factorial(5000)
-              time.sleep(2)
+              start = time.monotonic()
+              while time.monotonic() - start < 0.010:
+                  math.factorial(300)
+              time.sleep(0.090)
         resources:
-          # INTENTIONALLY MISMATCHED for the tutorial.
-          # Low request (50m) with high limit (1000m) = Burstable QoS.
-          # The worker bursts above its request during computation cycles.
-          # Goldilocks will recommend values between lowerBound and upperBound.
+          # INTENTIONALLY MIS-SIZED for the tutorial.
+          # It requests 50m CPU but uses about twice that all the time, and it
+          # requests 32Mi memory, below the VPA's 100Mi floor. The 1000m CPU
+          # limit is far above what it uses, so it is never throttled; the
+          # low request only means the scheduler counts it as smaller than it
+          # is, and it gets a small share of CPU when the node is busy.
           requests:
             cpu: 50m
             memory: 32Mi
           limits:
             cpu: 1000m
             memory: 128Mi
-        # requests != limits → QoS class: Burstable
+        # Requests differ from limits: QoS class Burstable.

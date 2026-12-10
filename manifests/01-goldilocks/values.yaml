@@ -1,38 +1,50 @@
-# Goldilocks Helm values for the tutorial
-# Usage:
-#   helm install goldilocks fairwinds-stable/goldilocks \
-#     --namespace goldilocks \
-#     --version 10.4.0 \
+# Helm values for the Goldilocks chart 11.3.2 (Goldilocks v4.16.5).
+#
+# The chart is only published on charts.fairwinds.com. This tutorial installs an
+# unmodified copy from its GitHub release (sha256 checked):
+#   curl -fsSLO https://github.com/devoriales/goldilocks-tutorial/releases/download/charts-goldilocks-11.3.2/goldilocks-11.3.2.tgz
+#   echo "15dc3e804f77266e2d7a77e4c0afff0a0816c3b407c70e1cd05a9244fe3ab427  goldilocks-11.3.2.tgz" | sha256sum -c -
+#   helm install goldilocks ./goldilocks-11.3.2.tgz \
+#     --namespace goldilocks --create-namespace \
 #     --values manifests/01-goldilocks/values.yaml
+# With access to charts.fairwinds.com the same chart is:
+#   helm install goldilocks fairwinds-stable/goldilocks --version 11.3.2 ...
 
 image:
-  # IMPORTANT: Use new registry path. Old quay.io path deprecated in v4.15.0.
+  # The chart's default image. Set here so the version is visible.
+  # Fairwinds moved the image from quay.io to this registry in v4.15.0;
+  # quay.io/fairwinds/goldilocks has no v4.15 or later tags.
   repository: us-docker.pkg.dev/fairwinds-ops/oss/goldilocks
-  tag: v4.15.1
-  pullPolicy: IfNotPresent
+  tag: v4.16.5
 
+# On-by-default mode (Lesson 08) needs the flag on the controller AND on the
+# dashboard; without the dashboard's flag the dashboard lists only labelled
+# namespaces. Lesson 08 shows the two blocks:
+#   controller.flags:  on-by-default: true
+#                      exclude-namespaces: kube-system,kube-public,kube-node-lease,local-path-storage,vpa,goldilocks
+#   dashboard.flags:   on-by-default: true
 controller:
   enabled: true
-  logVerbosity: "2"
   flags: {}
-  # To enable all namespaces by default (used in Lesson 08):
-  # flags:
-  #   on-by-default: true
-  #   exclude-namespaces: kube-system,kube-public,vpa,goldilocks
 
 dashboard:
   enabled: true
+  # The chart runs 2 dashboard replicas by default; one is enough here.
   replicaCount: 1
+  flags:
+    # The cost estimates fetch prices from insights.fairwinds.com, which the
+    # lab cannot reach. Turn the feature off so the dashboard does not offer it.
+    enable-cost: false
   service:
     type: ClusterIP
     port: 80
-  # Exclude common sidecar containers from recommendations
+  # Container names hidden from the dashboard (the chart's default).
   excludeContainers: "linkerd-proxy,istio-proxy"
 
-# VPA is installed separately (fairwinds-stable/vpa)
+# The VPA and metrics-server are installed on their own, before Goldilocks
+# (manifests/00-metrics-server, manifests/00-vpa). Both sub-charts are already
+# off by default; they are set here to make that explicit.
 vpa:
   enabled: false
-
-# metrics-server is installed separately
 metrics-server:
   enabled: false

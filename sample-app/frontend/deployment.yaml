@@ -18,18 +18,23 @@ spec:
     spec:
       containers:
       - name: nginx
-        image: nginx:alpine
+        # nginx stable, pinned by tag and digest (the digest wins if the tag moves).
+        image: docker.io/library/nginx:1.30.9-alpine@sha256:f4d899d80aace5e118306956588eb256be0a1bcac97058d98e4788cd1c9082d5
         ports:
         - containerPort: 80
         resources:
           # INTENTIONALLY OVER-PROVISIONED for the tutorial.
-          # nginx:alpine idle typically uses ~2m CPU and ~10Mi memory.
-          # Requesting 500m CPU and 512Mi memory wastes significant cluster capacity.
-          # Goldilocks will recommend much lower values.
+          # nginx serving a static page uses a few millicores and a few Mi of
+          # memory. Requesting 500m CPU and 512Mi reserves that capacity on the
+          # node whether it is used or not.
+          # The VPA's recommendation for an idle container is its floor
+          # (15m CPU / 100Mi memory with this tutorial's recommender settings),
+          # so Goldilocks will recommend far less than this.
           requests:
             cpu: 500m
             memory: 512Mi
           limits:
             cpu: 500m
             memory: 512Mi
-        # requests == limits → QoS class: Guaranteed
+        # Every container has CPU and memory requests equal to its limits:
+        # QoS class Guaranteed.

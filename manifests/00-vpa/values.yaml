@@ -1,0 +1,29 @@
+# Helm values for the upstream VPA chart vertical-pod-autoscaler 0.18.0 (VPA 1.8.1).
+#
+#   curl -fsSLO https://github.com/kubernetes/autoscaler/releases/download/vertical-pod-autoscaler-chart-0.18.0/vertical-pod-autoscaler-0.18.0.tgz
+#   echo "5857105146c7efa294edef0f41d1ad1f787b02360deb7487b23a064a84d15637  vertical-pod-autoscaler-0.18.0.tgz" | sha256sum -c -
+#   helm install vpa ./vertical-pod-autoscaler-0.18.0.tgz \
+#     --namespace vpa --create-namespace \
+#     --values manifests/00-vpa/values.yaml
+
+# Deployments become vpa-recommender, vpa-updater and vpa-admission-controller
+# (without this they are vpa-vertical-pod-autoscaler-recommender and so on).
+fullnameOverride: vpa
+
+recommender:
+  # The chart runs 2 replicas of each component; one is enough on one node.
+  replicas: 1
+  # The recommender never recommends less than a per-Pod floor, split between
+  # the Pod's containers. The upstream defaults are 25m CPU and 250Mi memory.
+  # This tutorial sets 15m and 100Mi, the values Fairwinds' own VPA chart uses,
+  # so an idle container's recommendation is 15m / 100Mi: that number is the
+  # floor, not a measurement.
+  extraArgs:
+    - --pod-recommendation-min-cpu-millicores=15
+    - --pod-recommendation-min-memory-mb=100
+
+updater:
+  replicas: 1
+
+admissionController:
+  replicas: 1
